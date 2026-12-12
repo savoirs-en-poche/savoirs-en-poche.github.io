@@ -377,7 +377,7 @@ function renderKid(){$('#whoName').textContent=getName();drawEvals();const e=S.e
   $('#chapList').innerHTML=h||'<div class="empty">Pas encore de cartes.</div>';const mx=$('#mixAll');if(mx)mx.onclick=()=>{S.sel.clear();renderKid()};
   const pl=pool();$('#selInfo').textContent=S.sel.size?'('+pl.length+' cartes choisies)':'(toutes les matières mélangées : '+pl.length+' cartes)';
   $('#games').innerHTML=GAMES.map(g=>{const n=g.f?pl.filter(g.f).length:pl.length;return`<button class="game" data-g="${g.id}" ${n<g.min?'disabled title="Pas assez de cartes pour ce jeu"':''}><svg viewBox="0 0 64 64" aria-hidden="true">${g.ic}</svg><b>${g.nom}</b><span>${g.d}</span></button>`}).join('')}
-if(S.tab===undefined)S.tab='__all';
+if(S.tab===undefined)S.tab='__all';if(/[?&]debug/.test(location.search))window.__dbg={distract,S,masked,mutate};
 $('#mTabs').addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;S.tab=b.dataset.mt;renderKid()});
 $('#chapList').addEventListener('click',e=>{const am=e.target.closest('[data-allm]');if(am){const chs=byMat().get(am.dataset.allm)||[];const all=chs.every(ch=>S.sel.has(ch.k));chs.forEach(ch=>all?S.sel.delete(ch.k):S.sel.add(ch.k));renderKid();return}const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;S.sel.has(k)?S.sel.delete(k):S.sel.add(k);renderKid()});
 $('#games').addEventListener('click',e=>{const b=e.target.closest('.game');if(b&&!b.disabled)start(b.dataset.g)});
@@ -439,21 +439,32 @@ function masked(c){const t=termOf(c);if(!t.length)return c.a;const g=generic(c);
   return c.a.replace(/[A-Za-zÀ-ÖØ-öø-ÿ'’-]+/g,w=>{const n=norm(w);const st=x=>x.replace(/(es|s|x|e)$/,'');return n&&keep.some(k=>n===k||st(n)===st(k))?'…':w})}
 const cardByA=a=>S.cards.find(x=>x.a===a);
 const showA=a=>{const c=cardByA(a);return c?masked(c):a};
+const ANTO=[['ouvrir','fermer'],['ouvert','fermé'],['ouverte','fermée'],['mâles','femelles'],['mâle','femelle'],['conducteurs','isolants'],['conducteur','isolant'],['laissent passer','ne laissent pas passer'],['sédentaires','nomades'],['sédentaire','nomade'],['Paléolithique','Néolithique'],['aigus','obtus'],['aigu','obtus'],['majuscule','minuscule'],['parallèles','perpendiculaires'],['gauche','droite'],['avant','après'],['générateur','récepteur'],['toujours','jamais'],['Occident','Orient'],['occidentale','orientale'],['flamand','wallon'],['flamande','wallonne'],['infini','limité'],['matériel','immatériel'],['égaux','différents'],['égales','différentes'],['précises','au hasard'],['bon ordre','désordre'],['fermé','ouvert'],['chute','naissance'],['invention','disparition'],['étamine','pistil'],['pollen','nectar'],['dividende','diviseur','M'],['quotient','produit','M'],['somme','différence','M'],['facteurs','termes','M']];
+function mutate(c){const A=c.a.trim();if(/^(vrai|faux)$/i.test(A)||A.length<2)return[];const out=new Set();const keep=x=>{x=x.trim();if(x&&x.replace(/\s+/g,'')!==A.replace(/\s+/g,''))out.add(x)};
+  for(const[a,b,onlyM]of ANTO){if(onlyM&&c.m!=='Mathématiques')continue;for(const[x,y]of[[a,b],[b,a]]){const re=new RegExp('(^|[^\\p{L}])('+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?=$|[^\\p{L}])','iu');const m=A.match(re);if(m){const rep=m[2][0]===m[2][0].toUpperCase()&&m[2][0]!==m[2][0].toLowerCase()?y[0].toUpperCase()+y.slice(1):y;keep(A.replace(re,'$1'+rep).replace(/(^|[^\p{L}])([Ll])'(?=[^aeiouyhéèêëàâîïôûœ\s])/gu,(z,p,l)=>p+(l==='L'?'Le ':'le ')))}}}
+  const nums=[...A.matchAll(/\d+/g)];if(nums.length&&!/^\d+$/.test(A)&&!/^[×x:÷]/.test(A)){const m=nums[Math.floor(Math.random()*nums.length)];const v=+m[0];for(const w of[v+1,v-1,v+2].filter(x=>x>=2&&x!==v).slice(0,2))keep(A.slice(0,m.index)+w+A.slice(m.index+m[0].length))}
+  const sep=A.includes(' / ')?' / ':A.includes(' – ')?' – ':null;if(sep){const p=A.split(sep);if(p.length>=3){const q=p.slice();const i=Math.floor(Math.random()*(q.length-1));[q[i],q[i+1]]=[q[i+1],q[i]];keep(q.join(sep))}}
+  return shuffle([...out])}
 function distract(c,n){const A=c.a.trim(),nA=norm(A);let pre=[];
   if(/^(vrai|faux)$/i.test(A))return[/^vrai$/i.test(A)?'Faux':'Vrai'].slice(0,n);
+  {const m=A.match(/^([×x*:÷/])\s*(\d+(?:[.,]\d+)?)$/i);if(m){const opM=/[×x*]/i.test(m[1]),N=m[2];const pw=['10','100','1000'];const all=[];for(const o of ['× ',': '])for(const p of (pw.includes(N)?pw:[N,String(+N*10),String(+N/10||1)]))all.push(o+p);
+    const P=all.filter(x=>norm(x)!==nA&&x.replace(/\s/g,'')!==A.replace(/\s/g,''));const same=P.filter(x=>x.startsWith(opM?'×':':')),other=P.filter(x=>!x.startsWith(opM?'×':':'));return shuffle(same).concat(shuffle(other)).slice(0,n)}}
+  if(/^\d+$/.test(A)&&!c.q.match(/(\d+)\s*[×x]\s*(\d+)/)){const v=+A;const C=[...new Set([v+1,v-1,v+2,v-2,v+10,v-10,v*10,Math.round(v/10)])].filter(x=>x>0&&x!==v);return shuffle(C).slice(0,n).map(String)}
   const mm=c.q.match(/(\d+)\s*[×x]\s*(\d+)/);
   if(/^\d+$/.test(A)&&mm){const a=+mm[1],b=+mm[2],v=+A;const ok=x=>x>0&&x!==v&&x<=100;const P=shuffle([...new Set([a*(b+1),a*(b-1),(a+1)*b,(a-1)*b])].filter(ok));const O=shuffle([...new Set([(a+1)*(b+1),(a-1)*(b-1),v+10,v-10,+String(v).split('').reverse().join(''),v+1,v-1])].filter(x=>ok(x)&&!P.includes(x)));return P.concat(O).slice(0,n).map(String)}
-  {const ls=A.split('\n').map(l=>l.trim());const RX=/^(.+?)\s*([:=])\s*(.+)$/;const ms=ls.map(l=>l.match(RX));if(ls.length>=2&&ms.every(Boolean)){const vals=ms.map(m=>m[3]);const out=new Set();for(let k=0;k<80&&out.size<n;k++){const p=shuffle(vals);const v=ms.map((m,i)=>m[1]+' '+m[2]+' '+p[i]).join('\n');if(norm(v)!==norm(A))out.add(v)}pre=[...out].slice(0,n);if(pre.length>=n)return pre}}
+  {const ls=A.split('\n').map(l=>l.trim());const RX=/^(.+?)\s*([:=])\s*(.+)$/;const ms=ls.map(l=>l.match(RX));if(ls.length>=2&&ms.every(Boolean)){const vals=ms.map(m=>m[3]);const out=new Set();for(let k=0;k<80&&out.size<n;k++){const p=shuffle(vals);const v=ms.map((m,i)=>m[1]+' '+m[2]+' '+p[i]).join('\n');if(v.replace(/\s+/g,'')!==A.replace(/\s+/g,''))out.add(v)}pre=[...out].slice(0,n);if(pre.length>=n)return pre}}
   if(A.includes('→')){const RX=/^(\d+\.\s*)?(.+?)\s*→\s*(.+)$/;const L=[],R=[];S.cards.forEach(t=>t.a.split('\n').forEach(l=>{const m=l.trim().match(RX);if(m){L.push(m[2]);R.push(m[3])}}));
     const uL=[...new Set(L)],uR=[...new Set(R)],lines=A.split('\n').map(l=>l.trim());const out=new Set();
     for(let k=0;k<60&&out.size<n;k++){const v=lines.map(l=>{const m=l.match(RX);if(!m)return l;const sw=Math.random()<.5;const pick=a=>a[Math.random()*a.length|0];return(m[1]||'')+(sw?pick(uL.filter(x=>x!==m[2])):m[2])+' → '+(sw?m[3]:pick(uR.filter(x=>x!==m[3])))}).join('\n');if(v!==A)out.add(v)}
     pre=[...out].slice(0,n);if(pre.length>=n)return pre}
+  {const mu=mutate(c);const take=n===1?(Math.random()<.6?1:0):Math.min(mu.length,n>=3?(Math.random()<.5?2:1):1);if(take&&mu.length){pre=pre.concat(mu.slice(0,take)).slice(0,n);if(pre.length>=n)return pre}}
   const qw=s=>new Set(norm(s).split(' ').filter(w=>w.length>2&&!['est','sont','quel','quelle','quels','quelles','qui','que','quoi'].includes(w)));
   const shp=s=>[/→/.test(s),/=/.test(s),/^\d\./.test(s),/,/.test(s)].join();const Q=qw(c.q),SH=shp(A),L=A.length,lines=A.split('\n').length,num=/^\d/.test(A),fw=norm(A).split(' ')[0];
   const seen=new Set([nA]);const sc=[];
-  for(const t of S.cards){if(t.id===c.id)continue;const ta=t.a.trim(),nt=norm(ta);if(seen.has(nt)||/^(vrai|faux)$/i.test(ta))continue;seen.add(nt);
+  const sameM=S.cards.filter(t=>t.m===c.m&&t.id!==c.id).length>=3;
+  for(const t of S.cards){if(t.id===c.id)continue;if(sameM&&t.m!==c.m)continue;const ta=t.a.trim(),nt=norm(ta);if(seen.has(nt)||/^(vrai|faux)$/i.test(ta))continue;seen.add(nt);
     const T=qw(t.q);let inter=0;for(const w of Q)if(T.has(w))inter++;const jac=inter/Math.max(1,Q.size+T.size-inter);
-    let s=(t.c===c.c?3:0)+(t.m===c.m?1:0)+jac*4+4*Math.min(L,ta.length)/Math.max(L,ta.length)+(shp(ta)===SH?1.5:-1)+(ta.split('\n').length===lines?1:-1)+(/^\d/.test(ta)===num?0:-4)+(norm(ta).split(' ')[0]===fw?1:0);
+    let s=(t.c===c.c?6:0)+(t.d===c.d?2:0)+(t.m===c.m?1:0)+jac*4+4*Math.min(L,ta.length)/Math.max(L,ta.length)+(shp(ta)===SH?1.5:-1)+(ta.split('\n').length===lines?1:-1)+(/^\d/.test(ta)===num?0:-4)+(norm(ta).split(' ')[0]===fw?1:0);
     sc.push({a:ta,s:s+Math.random()*0.8})}
   sc.sort((x,y)=>y.s-x.s);const k=n-pre.length;return pre.concat(shuffle(sc.slice(0,Math.max(k+2,5))).sort((x,y)=>y.s-x.s).slice(0,k).map(x=>x.a))}
 function start(id){const g=GAMES.find(x=>x.id===id);let list=pool();if(g.f)list=list.filter(g.f);
