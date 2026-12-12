@@ -729,7 +729,8 @@ let bgQ=Promise.resolve(),bgN=0;
 const saveSvcCache=()=>{try{localStorage.setItem('fc-svc-data-'+SVC_ID,JSON.stringify(S.svc))}catch(e){}};
 function apiBg(body){bgN++;const ind=$('#tSync');if(ind)ind.textContent='Enregistrement…';
   bgQ=bgQ.then(async()=>{try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({...body,code:T.code})});const j=await r.json();
-      if(!j.ok){if(j.err==='code'){T.code='';try{sessionStorage.removeItem(TK)}catch(e){}tLogin()}else toast('Pas enregistré : '+j.err);loadSvc()}}
+      if(!j.ok){if(j.err==='code'){T.code='';try{sessionStorage.removeItem(TK)}catch(e){}tLogin()}else toast('Pas enregistré : '+j.err);loadSvc()}
+      else if(body.sync&&bgN===1&&j.data&&j.data.cards){try{localStorage.setItem('fc-svc-data-'+SVC_ID,JSON.stringify(j.data))}catch(e){}applyData(j.data)}}
     catch(e){toast("Pas de connexion : la modification n'a pas été enregistrée.");loadSvc()}
     finally{bgN--;const i=$('#tSync');if(i)i.textContent=bgN?'Enregistrement…':'✓ Enregistré'}});}
 async function api(body,msg){toast(msg||'Enregistrement…');document.body.classList.add('busy');
@@ -776,11 +777,21 @@ function tCartes(){const all=tCards();const chs=[...new Set(all.filter(c=>!T.fd|
   $('#tQ').oninput=e=>{T.q=e.target.value;clearTimeout(tCartes.t);tCartes.t=setTimeout(()=>{tCartes();const i=$('#tQ');i.focus();i.setSelectionRange(i.value.length,i.value.length)},350)};
   const byId=id=>all.find(c=>c.id===id);
   document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>tEdit(byId(b.dataset.ed)));
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=byId(b.dataset.del);ask('Supprimer la carte « '+c.q.slice(0,60)+' » ?',()=>api({a:'supprimer',t:c.src.t,r:c.src.r}))});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=byId(b.dataset.del);if(pendingCard(c))return;ask('Supprimer la carte « '+c.q.slice(0,60)+' » ?',()=>{if(cardLocal({t:c.src.t,r:c.src.r},1))apiBg({a:'supprimer',t:c.src.t,r:c.src.r,sync:1});else api({a:'supprimer',t:c.src.t,r:c.src.r})})});
   document.querySelectorAll('[data-ev]').forEach(b=>b.onchange=()=>{const c=byId(b.dataset.ev);const v=b.checked;
     c.ev=v?['@coche']:undefined;c.src.ev=v;const sc=S.svc&&S.svc.cards.find(x=>x.t===c.src.t&&x.r===c.src.r);if(sc)sc.ev=v;saveSvcCache();
     apiBg({a:'coche',t:c.src.t,r:c.src.r,v})})}
-function tEdit(c){const s=c?c.src:{d:T.fd||'Nombres et opérations',c:T.fc||'',q:'',a:'',sh:'',qi:'',ai:'',ev:'FALSE'};
+function cardLocal(carte,del){const d=S.svc;if(!d)return false;const L=d.cards;
+  const i=L.findIndex(x=>x.t===carte.t&&x.r===carte.r);
+  if(del){if(i>=0)L.splice(i,1)}
+  else{const m=(L.find(x=>x.d===carte.d)||{}).m||'';
+    const o={t:carte.d,r:carte.r,m,d:carte.d,c:carte.c,q:carte.q,a:carte.a,sh:carte.sh,qi:carte.qi,ai:carte.ai,ev:carte.ev,nv:carte.nv};
+    if(i<0||carte.t!==carte.d)o.r=-Date.now();
+    if(i>=0)L[i]=o;else L.push(o)}
+  if(!(d.chapitres||[]).some(x=>x[2]===carte.c)&&!del)(d.chapitres=d.chapitres||[]).push([(L.find(x=>x.d===carte.d)||{}).m||'',carte.d,carte.c,true]);
+  saveSvcCache();applyData(d);return true}
+const pendingCard=c=>{if(c&&c.src&&c.src.r<0){toast("Un instant, cette carte est en train de s'enregistrer…");return true}return false};
+function tEdit(c){if(pendingCard(c))return;const s=c?c.src:{d:T.fd||'Nombres et opérations',c:T.fc||'',q:'',a:'',sh:'',qi:'',ai:'',ev:'FALSE'};
   const keys=Object.keys(IMG);const imgSel=(id,v)=>`<select id="${id}"><option value="">Aucune</option>${keys.map(k=>`<option ${k===v?'selected':''}>${esc(k)}</option>`).join('')}${v&&!keys.includes(v)?`<option selected>${esc(v)}</option>`:''}<option value="@url">Lien vers une image…</option></select>`;
   const chFor=d=>[...new Set(tCards().filter(x=>x.d===d).map(x=>x.c))];
   modal(`<h3>${c?'Modifier la carte':'Nouvelle carte'}</h3><form class="tform" id="tef">
@@ -798,7 +809,7 @@ function tEdit(c){const s=c?c.src:{d:T.fd||'Nombres et opérations',c:T.fc||'',q
   $('#tef').onsubmit=async e=>{e.preventDefault();const g=id=>$('#'+id).value.trim();
     const carte={t:c?s.t:'',r:c?s.r:0,d:g('teD'),c:g('teC'),q:g('teQ'),a:g('teA').split(/\n+/).map(x=>x.trim()).filter(Boolean).join(' / '),sh:g('teS'),qi:g('teQi'),ai:g('teAi'),ev:$('#teE').checked,nv:[...document.querySelectorAll('.teN:checked')].map(x=>x.value).join(', ')};
     if(!carte.c||!carte.q||!carte.a){toast('Il faut un chapitre, une question et une réponse.');return}
-    close();T.fd=carte.d;T.fc=carte.c;const j=await api({a:'carte',carte});if(!j)tEdit(c)}}
+    close();T.fd=carte.d;T.fc=carte.c;if(cardLocal(carte)){apiBg({a:'carte',carte,sync:1});return}const j=await api({a:'carte',carte});if(!j)tEdit(c)}}
 function tChapitres(){const ch=(S.svc&&S.svc.chapitres)||[];const cnt={};tCards().forEach(c=>cnt[c.c]=(cnt[c.c]||0)+1);
   $('#tBody').innerHTML=`<p class="muted">Coche les chapitres que les enfants peuvent réviser. Un chapitre décoché disparaît des jeux et du tirage au hasard des évaluations.</p>`+
   MAT_DOM.map(([m,ds])=>{const rows=ch.filter(x=>x[0]===m||ds.includes(x[1]));if(!rows.length)return'';return`<div class="tgroup"><h3>${esc(m)}</h3>${rows.map(x=>`<label class="tch"><input type="checkbox" data-chv="${esc(x[2])}" ${x[3]?'checked':''}><span>${esc(x[2])}</span><small>${esc(x[1])} · ${cnt[x[2]]||0} carte${(cnt[x[2]]||0)>1?'s':''}</small></label>`).join('')}</div>`}).join('');
