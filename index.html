@@ -199,6 +199,11 @@ body{background-image:var(--deco-bg,none);background-attachment:fixed}
 .prog{height:12px;border-radius:9px;background:var(--line);overflow:hidden;flex-basis:100%}.prog i{display:block;height:100%;background:var(--co);transition:width .3s}
 .fiche{position:relative;background:#fff;color:#1b1f3b;border-radius:16px;min-height:290px;padding:44px clamp(20px,4vw,48px) 28px;box-shadow:0 3px 0 #e6dcc3,0 18px 40px rgba(20,25,60,.14);background-image:linear-gradient(#e8432f,#e8432f),repeating-linear-gradient(#fff 0 33px,#cfe0f7 33px 35px);background-size:100% 2px,100% 100%;background-position:0 34px,0 36px;background-repeat:no-repeat,repeat;display:grid;align-content:center;gap:14px;text-align:center}
 .fiche .tag{position:absolute;top:8px;left:16px;font-size:13px;font-weight:800;color:var(--mc)}
+.spk{position:absolute;top:44px;right:10px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;box-shadow:inset 0 0 0 2px var(--line);font-size:22px;line-height:1;padding:0;cursor:pointer;z-index:2}
+.spk.on{box-shadow:inset 0 0 0 3px var(--co);background:#eef2ff}
+.optw{display:flex;gap:8px;align-items:stretch}.optw .opt{flex:1}.optw .spk{position:static;align-self:center;flex:none}
+.mic{flex:none;font-size:24px;padding:0 16px}.mic.on{background:var(--cor);color:#fff}
+.rcol .spk{display:none}
 .fiche .q{font:800 clamp(22px,3.4vw,32px)/1.2 "Baloo 2"}
 .fiche .a{font:700 clamp(19px,2.6vw,24px)/1.35 Nunito;color:#1d36a8;white-space:pre-line}
 .fiche img{max-width:min(100%,360px);max-height:240px;margin:0 auto;border-radius:8px}
@@ -378,7 +383,7 @@ function renderKid(){$('#whoName').textContent=getName();drawEvals();const e=S.e
   $('#chapList').innerHTML=h||'<div class="empty">Pas encore de cartes.</div>';const mx=$('#mixAll');if(mx)mx.onclick=()=>{S.sel.clear();renderKid()};
   const pl=pool();$('#selInfo').textContent=S.sel.size?'('+pl.length+' cartes choisies)':'(toutes les matières mélangées : '+pl.length+' cartes)';
   $('#games').innerHTML=GAMES.map(g=>{const n=g.f?pl.filter(g.f).length:pl.length;return`<button class="game" data-g="${g.id}" ${n<g.min?'disabled title="Pas assez de cartes pour ce jeu"':''}><svg viewBox="0 0 64 64" aria-hidden="true">${g.ic}</svg><b>${g.nom}</b><span>${g.d}</span></button>`}).join('')}
-if(S.tab===undefined)S.tab='__all';if(/[?&]debug/.test(location.search))window.__dbg={distract,S,masked,mutate};
+if(S.tab===undefined)S.tab='__all';if(/[?&]debug/.test(location.search))window.__dbg={distract,S,masked,mutate,numWords};
 $('#mTabs').addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;S.tab=b.dataset.mt;renderKid()});
 $('#chapList').addEventListener('click',e=>{const am=e.target.closest('[data-allm]');if(am){const chs=byMat().get(am.dataset.allm)||[];const all=chs.every(ch=>S.sel.has(ch.k));chs.forEach(ch=>all?S.sel.delete(ch.k):S.sel.add(ch.k));renderKid();return}const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;S.sel.has(k)?S.sel.delete(k):S.sel.add(k);renderKid()});
 $('#games').addEventListener('click',e=>{const b=e.target.closest('.game');if(b&&!b.disabled)start(b.dataset.g)});
@@ -481,11 +486,48 @@ function start(id){const g=GAMES.find(x=>x.id===id);let list=pool();if(g.f)list=
 function setProg(){if(G.n){$('#gProg').style.width=(G.i/G.n*100)+'%';$('#gCount').textContent=Math.min(G.i+1,G.n)+' / '+G.n}}
 function record(c,ok){G.res.push([c.id,ok?1:0])}
 function next(){if(G.i>=G.n)return finish();setProg();const c=G.cards[G.i];({cartes,quiz,ecris})[G.id](c)}
-function face(c,side){const s=side==='a';const pic=img(s?c.ai:c.qi);return`<div class="fiche ${s?'back':''}" style="--mc:${matColor(c.m)}"><span class="tag">${esc(c.m)} · ${esc(c.c)}</span>${!s?`<div class="q">${esc(c.q)}</div>`:''}${pic?`<img src="${esc(pic)}" alt="">`:''}${s?`<div class="a">${esc(c.a)}</div>`:''}</div>`}
+const VX={v:null};
+const voxOn=()=>(S.opt||{}).lire==='bouton'||(S.opt||{}).lire==='auto';
+const voxAuto=()=>(S.opt||{}).lire==='auto';
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const micOn=()=>!!((S.opt||{}).micro&&SR);
+function pickVoice(){try{const L=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));VX.v=L.find(v=>/fr[-_]BE/i.test(v.lang))||L.find(v=>/fr[-_]FR/i.test(v.lang)&&/Amélie|Thomas|Audrey|Google/i.test(v.name))||L.find(v=>/fr[-_]FR/i.test(v.lang))||L[0]||null}catch(e){}}
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+function sayTxt(t){return String(t||'').replace(/\n+/g,'. ').replace(/\s\/\s/g,' ou ').replace(/(\d)\s*[×x*]\s*(?=\d)/g,'$1 fois ').replace(/\s×\s/g,' fois ').replace(/(\d)\s*:\s*(?=\d)/g,'$1 divisé par ').replace(/(\d)\s*\+\s*(?=\d)/g,'$1 plus ').replace(/(\d)\s*[-–]\s*(?=\d)/g,'$1 moins ').replace(/\s=\s*$/,' égale combien ?').replace(/\s=\s/g,' égale ').replace(/…+/g,' ... ').replace(/[«»"]/g,'').replace(/\s+/g,' ').trim()}
+function speak(t,btn){try{speechSynthesis.cancel();if(!t)return;const u=new SpeechSynthesisUtterance(sayTxt(t));u.lang=VX.v?VX.v.lang:'fr-FR';if(VX.v)u.voice=VX.v;u.rate=.9;
+  if(btn){document.querySelectorAll('.spk.on').forEach(x=>x.classList.remove('on'));btn.classList.add('on');u.onend=u.onerror=()=>btn.classList.remove('on')}speechSynthesis.speak(u)}catch(e){}}
+const spkBtn=t=>voxOn()?`<button type="button" class="spk" data-say="${esc(t)}" aria-label="Écouter">🔊</button>`:'';
+const optHtml=(opts,fmt)=>`<div class="opts">${opts.map((o,i)=>{const b=`<button class="opt" data-i="${i}">${esc(fmt(o))}</button>`;return voxOn()?`<div class="optw">${b}<button type="button" class="spk" data-say="${esc(fmt(o))}" aria-label="Écouter">🔊</button></div>`:b}).join('')}</div>`;
+function autoSay(t){if(voxAuto())setTimeout(()=>speak(t),150)}
+const sayOpts=(q,opts,fmt)=>q+'. '+opts.map(o=>fmt(o)).join(' ? ... ')+' ?';
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.spk');if(!b)return;e.preventDefault();e.stopPropagation();speak(b.dataset.say,b)},true);
+function micBtn(inp){if(!micOn())return '';return `<button type="button" class="mic soft" id="micB" aria-label="Répondre au micro">🎤</button>`}
+const NUMW={zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,vingt:20,vingts:20,trente:30,quarante:40,cinquante:50,soixante:60,septante:70,huitante:80,octante:80,nonante:90,cent:100,cents:100,mille:1000};
+function numWords(t){const toks=String(t).split(/(\s+|-)/);const out=[];let cur=null,tot=0,i=0,pend='';
+  const flush=()=>{if(cur!==null){out.push(String(tot+cur));cur=null;tot=0}if(pend){out.push(pend.includes(' ')?' ':pend);pend=''}};
+  for(;i<toks.length;i++){const w=toks[i],lw=w.toLowerCase();
+    if(/^(\s+|-)$/.test(w)){if(cur===null)out.push(w);else pend+=w;continue}
+    if(lw==='et'&&cur!==null){const nx=(toks.slice(i+1).find(x=>!/^(\s+|-)$/.test(x))||'').toLowerCase();if(nx==='un'||nx==='une'||nx==='onze')continue}
+    if(lw in NUMW){pend='';const v=NUMW[lw];if(cur===null){cur=0}
+      if(v===100){cur=(cur||1)*100}else if(v===1000){tot+=(cur||1)*1000;cur=0}
+      else if(v===20&&cur%100===4){cur=cur-4+80}
+      else if(v>=10&&v<20&&cur%100>=60&&cur%10===0&&cur%100!==0){cur+=v}
+      else cur+=v;continue}
+    if(/^\d+$/.test(w)&&cur===null){out.push(w);continue}
+    flush();out.push(w)}
+  flush();return out.join('')}
+function micBind(inp){const b=$('#micB');if(!b||!SR)return;let rec=null;
+  b.onclick=()=>{if(rec){try{rec.stop()}catch(e){}return}try{speechSynthesis.cancel()}catch(e){}
+    rec=new SR();rec.lang='fr-BE';rec.interimResults=true;rec.maxAlternatives=1;b.classList.add('on');b.textContent='● J\'écoute';
+    rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;inp.value=numWords(t.trim())};
+    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast("Le micro n'est pas autorisé sur cette tablette.");else if(e.error==='no-speech')toast("Je n'ai rien entendu. Réessaie !")};
+    rec.onend=()=>{rec=null;b.classList.remove('on');b.textContent='🎤';if(inp.value.trim())inp.focus()};
+    try{rec.start()}catch(e){rec=null;b.classList.remove('on');b.textContent='🎤'}}}
+function face(c,side){const s=side==='a';const pic=img(s?c.ai:c.qi);return`<div class="fiche ${s?'back':''}" style="--mc:${matColor(c.m)}"><span class="tag">${esc(c.m)} · ${esc(c.c)}</span>${spkBtn(s?(c.e||c.a):c.q)}${!s?`<div class="q">${esc(c.q)}</div>`:''}${pic?`<img src="${esc(pic)}" alt="">`:''}${s?`<div class="a">${esc(c.a)}</div>`:''}</div>`}
 function cartes(c){$('#gBody').innerHTML=`<div class="flip" id="fl" tabindex="0" role="button" aria-label="Retourner la fiche"><div class="inner">${face(c,'q')}${face(c,'a')}</div></div><p class="hint" id="hint">Réfléchis… puis touche la fiche pour la retourner.</p><div class="acts hide" id="ca"><button class="bad" id="no">Je ne savais pas</button><button class="good" id="yes">Je savais !</button></div>`;
-  const fl=$('#fl'),turn=()=>{fl.classList.add('on');$('#ca').classList.remove('hide');$('#hint').classList.add('hide')};fl.onclick=turn;fl.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();turn()}};
+  autoSay(c.q);const fl=$('#fl'),turn=()=>{if(!fl.classList.contains('on'))autoSay(c.e||c.a);fl.classList.add('on');$('#ca').classList.remove('hide');$('#hint').classList.add('hide')};fl.onclick=turn;fl.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();turn()}};
   $('#no').onclick=()=>{record(c,0);G.i++;next()};$('#yes').onclick=()=>{record(c,1);G.i++;next()}}
-function quiz(c){const opts=shuffle([c.a,...distract(c,3)]);$('#gBody').innerHTML=face(c,'q')+`<div class="opts">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${esc(showA(o))}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+function quiz(c){const opts=shuffle([c.a,...distract(c,3)]);$('#gBody').innerHTML=face(c,'q')+optHtml(opts,showA)+`<div class="fb" id="fb"></div>`;autoSay(sayOpts(c.q,opts,showA));
   document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const ok=opts[b.dataset.i]===c.a;document.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(opts[x.dataset.i]===c.a)x.classList.add('r')});if(!ok)b.classList.add('w');record(c,ok);
     $('#fb').innerHTML=ok?'<span style="color:var(--ok)">Bravo !</span>':`<button id="nx">Suivant →</button>`;G.i++;const g=G;if(ok)setTimeout(()=>G===g&&next(),900);else $('#nx').onclick=next})}
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\b(le|la|les|l|un|une|des|du|de|d)\b/g,' ').replace(/\s+/g,' ').trim();
@@ -493,15 +535,15 @@ const stem=w=>w.length>3?w.replace(/[sx]$/,'').replace(/e$/,''):w;
 const itemOk=(W,alts)=>alts.some(ws=>ws.every(x=>W.has(stem(x))));
 const missing=(v,c)=>{if(!c.items)return[];const W=new Set(norm(v).split(' ').map(stem));return c.raw.filter((x,i)=>!itemOk(W,c.items[i]))};
 const good=(v,c)=>{v=String(v).replace(/(^|\s)[x*](?=\s*\d)/gi,'$1');const n=norm(v);if(n===norm(c.a)||(c.e&&n===norm(c.e)))return true;if(!c.items||!c.items.length)return false;const W=new Set(n.split(' ').map(stem));return c.items.every(alts=>itemOk(W,alts))};
-function ecris(c){$('#gBody').innerHTML=face(c,'q')+(c.multi?`<p class="hint">Écris les ${c.multi} réponses, séparées par une virgule, dans l'ordre que tu veux.</p>`:'')+`<form class="write" id="wf"><input id="wi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" placeholder="Ta réponse"><button>Valider</button></form><div class="fb" id="fb"></div>`;
-  const wi=$('#wi');wi.focus();$('#wf').onsubmit=e=>{e.preventDefault();if(G.lock)return;if(!wi.value.trim()){wi.focus();return}G.lock=1;const ok=good(wi.value,c);record(c,ok);wi.disabled=true;G.i++;
+function ecris(c){$('#gBody').innerHTML=face(c,'q')+(c.multi?`<p class="hint">Écris les ${c.multi} réponses, séparées par une virgule, dans l'ordre que tu veux.</p>`:'')+`<form class="write" id="wf"><input id="wi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" placeholder="Ta réponse">${micBtn()}<button>Valider</button></form><div class="fb" id="fb"></div>`;
+  const wi=$('#wi');micBind(wi);autoSay(c.q);if(!micOn())wi.focus();$('#wf').onsubmit=e=>{e.preventDefault();if(G.lock)return;if(!wi.value.trim()){wi.focus();return}G.lock=1;const ok=good(wi.value,c);record(c,ok);wi.disabled=true;G.i++;
     $('#fb').innerHTML=ok?'<span style="color:var(--ok)">Bravo !</span>':`<span style="color:var(--cor)">${c.multi?'Il manquait : '+esc(missing(wi.value,c).join(', '))+'<br>Les '+c.multi+' réponses : '+esc(c.raw.join(', ')):'La réponse était : '+esc(c.e||c.a)}</span><div class="acts"><button id="nx">Suivant →</button></div>`;
     const g=G,go=()=>{if(G!==g)return;G.lock=0;next()};if(ok)setTimeout(go,800);else{$('#nx').onclick=go;$('#nx').focus()}}}
 function eclair(){$('#gTimer').classList.remove('hide');$('#gTimer').textContent='60';$('#gCount').textContent='0 point';$('#gProg').style.width='100%';
   G.tick=setInterval(()=>{G.left--;$('#gTimer').textContent=G.left;$('#gProg').style.width=(G.left/60*100)+'%';if(G.left<=0){clearInterval(G.tick);finish()}},1000);eItem()}
 function eItem(){if(!G||G.id!=='eclair'||G.left<=0||G.done)return;if(G.i>=G.cards.length){G.cards=shuffle(G.cards);G.i=0}const c=G.cards[G.i++];const d=distract(c,1);const real=!d.length||Math.random()<.5;const shown=real?c.a:d[0];
-  $('#gBody').innerHTML=`<div id="eb">${face(c,'q')}</div><div class="fiche ans"><span class="small muted">Réponse proposée</span><div class="a">${esc(showA(shown))}</div></div><div class="acts"><button class="bad" data-v="0">Faux</button><button class="good" data-v="1">Vrai</button></div>`;
-  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(G.left<=0)return;const ok=(b.dataset.v==='1')===real;record(c,ok);if(ok)G.score++;$('#gCount').textContent=G.score+(G.score>1?' points':' point');const eb=$('#eb');eb.className=ok?'flash-ok':'flash-ko';setTimeout(eItem,ok?250:700)})}
+  $('#gBody').innerHTML=`<div id="eb">${face(c,'q')}</div><div class="fiche ans">${spkBtn(showA(shown))}<span class="small muted">Réponse proposée</span><div class="a">${esc(showA(shown))}</div></div><div class="acts"><button class="bad" data-v="0">Faux</button><button class="good" data-v="1">Vrai</button></div>`;
+  autoSay(c.q+'. Réponse proposée : '+showA(shown)+'. Vrai ou faux ?');document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(G.left<=0)return;const ok=(b.dataset.v==='1')===real;record(c,ok);if(ok)G.score++;$('#gCount').textContent=G.score+(G.score>1?' points':' point');const eb=$('#eb');eb.className=ok?'flash-ok':'flash-ko';setTimeout(eItem,ok?250:700)})}
 function relieBuild(list){const ordered=pick(list,list.length);const groups=new Map();
   const add=(key,c)=>{if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c)};ordered.forEach(c=>add('c|'+c.m+'|'+c.c,c));
   const rounds=[],used=new Set();const take=L=>{const seen=new Set(),r=[];for(const c of L){if(used.has(c.id))continue;const k=norm(masked(c));if(!k||seen.has(k))continue;seen.add(k);r.push(c);if(r.length===4)break}return r};
@@ -516,7 +558,7 @@ function relieRound(){G.ri=(G.ri===undefined?0:G.ri+1);const R=(G.rounds||[])[G.
   G.ra=shuffle(R.slice());$('#gProg').style.width=(G.done1/G.n*100)+'%';$('#gCount').textContent=G.done1+' / '+G.n;
   $('#gBody').innerHTML=`<p class="hint" style="margin-top:0">Touche une question, puis sa réponse.</p><div class="relie"><div class="rcol">${R.map(c=>`<button class="rq" data-id="${c.id}">${esc(c.q)}</button>`).join('')}</div><div class="rcol">${G.ra.map(c=>`<button class="ra" data-id="${c.id}">${esc(showA(masked(c)))}</button>`).join('')}</div></div>`;
   document.querySelectorAll('.rq,.ra').forEach(b=>b.onclick=()=>relieTap(b))}
-function relieTap(b){if(b.classList.contains('ok')||G.lockR)return;const isQ=b.classList.contains('rq');const grp=isQ?'.rq':'.ra';
+function relieTap(b){if(b.classList.contains('ok')||G.lockR)return;if(voxOn())speak(b.textContent);const isQ=b.classList.contains('rq');const grp=isQ?'.rq':'.ra';
   document.querySelectorAll(grp).forEach(x=>x.classList.remove('sel'));b.classList.add('sel');if(isQ)G.selQ=b;else G.selA=b;
   if(!G.selQ||!G.selA)return;const q=G.selQ,a=G.selA;G.selQ=G.selA=null;const c=G.round.find(x=>x.id===q.dataset.id);
   if(q.dataset.id===a.dataset.id){q.classList.remove('sel');a.classList.remove('sel');q.classList.add('ok');a.classList.add('ok');record(c,!G.bad.has(c.id));G.done1++;G.left4--;
@@ -526,7 +568,7 @@ const bestKey=()=>'fc-best3v|'+(S.me||getName()||'');
 function hearts(){return'❤️'.repeat(G.lives)+'🤍'.repeat(3-G.lives)}
 function viesNext(){if(G.lives<=0)return finish();if(G.i>=G.cards.length){G.cards=shuffle(G.cards);G.i=0}const c=G.cards[G.i++];G.n++;
   $('#gCount').textContent=hearts()+'  ·  '+G.score+' point'+(G.score>1?'s':'');$('#gProg').style.width=(G.lives/3*100)+'%';
-  const opts=shuffle([c.a,...distract(c,3)]);$('#gBody').innerHTML=face(c,'q')+`<div class="opts">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${esc(showA(o))}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+  const opts=shuffle([c.a,...distract(c,3)]);$('#gBody').innerHTML=face(c,'q')+optHtml(opts,showA)+`<div class="fb" id="fb"></div>`;autoSay(sayOpts(c.q,opts,showA));
   document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const ok=opts[b.dataset.i]===c.a;document.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(opts[x.dataset.i]===c.a)x.classList.add('r')});record(c,ok);
     const g=G;if(ok){G.score++;$('#fb').innerHTML='<span style="color:var(--ok)">Bravo !</span>';$('#gCount').textContent=hearts()+'  ·  '+G.score+' point'+(G.score>1?'s':'');setTimeout(()=>G===g&&viesNext(),650)}
     else{b.classList.add('w');G.lives--;$('#gCount').textContent=hearts()+'  ·  '+G.score+' point'+(G.score>1?'s':'');$('#gProg').style.width=(G.lives/3*100)+'%';
@@ -558,9 +600,9 @@ function startEval(n){const l=(evalList().get(n)||[]).slice();if(!l.length)retur
   $('#gTitle').textContent=n;$('#gTimer').classList.add('hide');show('vGame');evNext()}
 function evNext(){if(!G||G.id!=='eval')return;if(G.i>=G.n)return evFinish();setProg();const c=G.cards[G.i];G.lock=0;
   const done=v=>{if(G.lock)return;G.lock=1;G.ans[c.id]=v;record(c,evType(c)==='ecrit'?good(v,c):v===c.a);G.i++;$('#gBody').querySelectorAll('button,input').forEach(x=>x.disabled=true);$('#fb').innerHTML='<span class="muted">Réponse enregistrée</span>';const g=G;setTimeout(()=>G===g&&evNext(),500)};
-  if(evType(c)==='ecrit'){$('#gBody').innerHTML=face(c,'q')+(c.multi?`<p class="hint">Écris les ${c.multi} réponses, séparées par une virgule, dans l'ordre que tu veux.</p>`:'')+`<form class="write" id="wf"><input id="wi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" placeholder="Ta réponse"><button>Valider</button></form><div class="fb" id="fb"></div>`;
-    const wi=$('#wi');wi.focus();$('#wf').onsubmit=e=>{e.preventDefault();if(!wi.value.trim()){wi.focus();return}done(wi.value.trim())}}
-  else{const opts=shuffle([c.a,...distract(c,3)]);$('#gBody').innerHTML=face(c,'q')+`<div class="opts">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${esc(showA(o))}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+  if(evType(c)==='ecrit'){$('#gBody').innerHTML=face(c,'q')+(c.multi?`<p class="hint">Écris les ${c.multi} réponses, séparées par une virgule, dans l'ordre que tu veux.</p>`:'')+`<form class="write" id="wf"><input id="wi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" placeholder="Ta réponse">${micBtn()}<button>Valider</button></form><div class="fb" id="fb"></div>`;
+    const wi=$('#wi');micBind(wi);autoSay(c.q);if(!micOn())wi.focus();$('#wf').onsubmit=e=>{e.preventDefault();if(!wi.value.trim()){wi.focus();return}done(wi.value.trim())}}
+  else{const opts=shuffle([c.a,...distract(c,3)]);$('#gBody').innerHTML=face(c,'q')+optHtml(opts,showA)+`<div class="fb" id="fb"></div>`;autoSay(sayOpts(c.q,opts,showA));
     document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{b.classList.add('sel');done(opts[b.dataset.i])})}}
 function evFinish(){if(!G||G.done)return;G.done=1;const g=G;const per={};
   for(const[id,ok]of g.res){const c=g.cards.find(x=>x.id===id);if(!c)continue;const v=(per[c.c]=per[c.c]||{ok:0,n:0,miss:[],hit:[]});v.n++;if(ok){v.ok++;v.hit.push(c.q.replace(/\s+/g,' ').slice(0,80))}else v.miss.push(c.q.replace(/\s+/g,' ').slice(0,90)+' → '+String(g.ans[id]).replace(/\s+/g,' ').slice(0,60))}
@@ -712,7 +754,7 @@ function setLvl(){if(MODE==='prof'){S.lvl='';return}let p='';try{p=(new URLSearc
 function askLevel(){const L=S.niveaux||[];if(L.length<2||S.lvl)return;modal(`<h3>Tu es en quelle année ?</h3><div class="acts" style="justify-content:center;flex-wrap:wrap">${L.map(l=>`<button data-lv="${l}" style="font-size:24px;min-width:110px">${l}</button>`).join('')}</div>`);
   document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{S.lvl=b.dataset.lv;S.askLvl=0;try{localStorage.setItem('fc-niv-'+SVC_ID,S.lvl)}catch(e){}close();applyVis();renderKid()})}
 function applyData(d){if(!d||!Array.isArray(d.cards))return;
-  const rows=d.cards.map(c=>[c.m,c.d,c.c,c.q,c.a,c.sh,c.qi,c.ai,c.ev,c.nv]);S.niveaux=parseNiv((d.niveaux||[]).join(' '));setLvl();
+  const rows=d.cards.map(c=>[c.m,c.d,c.c,c.q,c.a,c.sh,c.qi,c.ai,c.ev,c.nv]);S.niveaux=parseNiv((d.niveaux||[]).join(' '));S.opt=Object.assign({lire:'bouton',micro:false},d.options||{});setLvl();
   const list=rowsToCards(rows,d.cards);S.ext=1;S.all=list;S.svc=d;
   S.evName=String(d.evName||'').trim();S.evUse=d.evUse!==false;S.evRand=(d.rand||[]).filter(x=>x[0]&&Number(x[1])>0).map(x=>[x[0],Number(x[1])]);
   S.hidden=new Set((d.chapitres||[]).filter(x=>x[3]===false).map(x=>norm(x[2])));
@@ -729,7 +771,8 @@ let bgQ=Promise.resolve(),bgN=0;
 const saveSvcCache=()=>{try{localStorage.setItem('fc-svc-data-'+SVC_ID,JSON.stringify(S.svc))}catch(e){}};
 function apiBg(body){bgN++;const ind=$('#tSync');if(ind)ind.textContent='Enregistrement…';
   bgQ=bgQ.then(async()=>{try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({...body,code:T.code})});const j=await r.json();
-      if(!j.ok){if(j.err==='code'){T.code='';try{sessionStorage.removeItem(TK)}catch(e){}tLogin()}else toast('Pas enregistré : '+j.err);loadSvc()}}
+      if(!j.ok){if(j.err==='code'){T.code='';try{sessionStorage.removeItem(TK)}catch(e){}tLogin()}else toast('Pas enregistré : '+j.err);loadSvc()}
+      else if(body.sync&&bgN===1&&j.data&&j.data.cards){try{localStorage.setItem('fc-svc-data-'+SVC_ID,JSON.stringify(j.data))}catch(e){}applyData(j.data)}}
     catch(e){toast("Pas de connexion : la modification n'a pas été enregistrée.");loadSvc()}
     finally{bgN--;const i=$('#tSync');if(i)i.textContent=bgN?'Enregistrement…':'✓ Enregistré'}});}
 async function api(body,msg){toast(msg||'Enregistrement…');document.body.classList.add('busy');
@@ -766,21 +809,31 @@ const tCards=()=>S.all.filter(c=>c.src);
 const domOpts=(sel,all)=>(all?`<option value="">Tous les domaines</option>`:'')+MAT_DOM.map(([m,ds])=>`<optgroup label="${esc(m)}">${ds.map(d=>`<option ${d===sel?'selected':''}>${esc(d)}</option>`).join('')}</optgroup>`).join('');
 function tCartes(){const all=tCards();const chs=[...new Set(all.filter(c=>!T.fd||c.d===T.fd).map(c=>c.c))].sort((a,b)=>a.localeCompare(b,'fr'));
   if(T.fc&&!chs.includes(T.fc))T.fc='';
-  const q=norm(T.q);const L=all.filter(c=>(!T.fd||c.d===T.fd)&&(!T.fc||c.c===T.fc)&&(!T.fl||(T.fl==='—'?!(c.niv&&c.niv.length):lvlOk(c,T.fl)))&&(!q||norm(c.q+' '+c.a).includes(q)));
-  $('#tBody').innerHTML=`<div class="bar"><button id="tNew">+ Nouvelle carte</button><select id="tFd">${domOpts(T.fd,1)}</select><select id="tFl" aria-label="Niveau"><option value="">Tous les niveaux</option>${NIVS.map(l=>`<option ${T.fl===l?'selected':''}>${l}</option>`).join('')}<option value="—" ${T.fl==='—'?'selected':''}>Sans niveau</option></select><select id="tFc"><option value="">Tous les chapitres</option>${chs.map(c=>`<option ${c===T.fc?'selected':''}>${esc(c)}</option>`).join('')}</select><input type="search" id="tQ" placeholder="Rechercher…" value="${esc(T.q)}"></div>
+  const NV=S.niveaux||[];const classOk=c=>!NV.length||NV.some(l=>lvlOk(c,l));const q=norm(T.q);const L=all.filter(c=>(!T.fd||c.d===T.fd)&&(!T.fc||c.c===T.fc)&&(T.fl===''||(T.fl==='@cl'||T.fl===undefined?classOk(c):T.fl==='—'?!(c.niv&&c.niv.length):lvlOk(c,T.fl)))&&(!q||norm(c.q+' '+c.a).includes(q)));
+  $('#tBody').innerHTML=`<div class="bar"><button id="tNew">+ Nouvelle carte</button><select id="tFd">${domOpts(T.fd,1)}</select><select id="tFl" aria-label="Niveau"><option value="@cl" ${T.fl==='@cl'||T.fl===undefined?'selected':''}>Ma classe${NV.length?' ('+NV.join(', ')+')':''}</option><option value="" ${T.fl===''?'selected':''}>Toute la banque</option>${NIVS.map(l=>`<option ${T.fl===l?'selected':''}>${l}</option>`).join('')}<option value="—" ${T.fl==='—'?'selected':''}>Sans niveau</option></select><select id="tFc"><option value="">Tous les chapitres</option>${chs.map(c=>`<option ${c===T.fc?'selected':''}>${esc(c)}</option>`).join('')}</select><input type="search" id="tQ" placeholder="Rechercher…" value="${esc(T.q)}"></div>
   <p class="small muted">${L.length} carte${L.length>1?'s':''} · coche « Éval » pour mettre une carte dans l'évaluation.</p>
   <div class="tlist">${L.map(c=>`<div class="titem"><div class="ch">${esc(c.m)} › ${esc(c.d)} › ${esc(c.c)}${S.hidden.has(norm(c.c))?'<span class="badge">chapitre masqué</span>':''}${(c.niv||[]).map(l=>`<span class="badge lv">${l}</span>`).join('')}</div><div class="q">${esc(c.q)}</div><div class="a">${esc(c.a)}${c.e?`<br><i>J'écris : ${esc(c.e)}</i>`:''}</div>
-    <div class="acts2"><label class="evtog"><input type="checkbox" data-ev="${c.id}" ${c.ev&&c.ev.includes('@coche')?'checked':''}>Éval</label><button class="soft" data-ed="${c.id}">Modifier</button><button class="bad" data-del="${c.id}" aria-label="Supprimer">🗑</button></div></div>`).join('')||'<p class="muted">Aucune carte ici.</p>'}</div>`;
+    <div class="acts2"><label class="evtog"><input type="checkbox" data-ev="${c.id}" ${c.ev&&c.ev.includes('@coche')?'checked':''}>Éval</label><button class="soft" data-ed="${c.id}">Modifier</button><button class="bad" data-del="${c.id}" aria-label="Supprimer">🗑</button></div></div>`).join('')||(all.length&&(T.fl==='@cl'||T.fl===undefined)&&NV.length?'<p class="muted">Aucune carte pour ta classe ('+NV.join(', ')+'). Crée-en avec « + Nouvelle carte », ou choisis « Toute la banque » pour voir les autres.</p>':'<p class="muted">Aucune carte ici.</p>')}</div>`;
   $('#tNew').onclick=()=>tEdit(null);
   $('#tFd').onchange=e=>{T.fd=e.target.value;T.fc='';tCartes()};$('#tFl').onchange=e=>{T.fl=e.target.value;tCartes()};$('#tFc').onchange=e=>{T.fc=e.target.value;tCartes()};
   $('#tQ').oninput=e=>{T.q=e.target.value;clearTimeout(tCartes.t);tCartes.t=setTimeout(()=>{tCartes();const i=$('#tQ');i.focus();i.setSelectionRange(i.value.length,i.value.length)},350)};
   const byId=id=>all.find(c=>c.id===id);
   document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>tEdit(byId(b.dataset.ed)));
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=byId(b.dataset.del);ask('Supprimer la carte « '+c.q.slice(0,60)+' » ?',()=>api({a:'supprimer',t:c.src.t,r:c.src.r}))});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=byId(b.dataset.del);if(pendingCard(c))return;ask('Supprimer la carte « '+c.q.slice(0,60)+' » ?',()=>{if(cardLocal({t:c.src.t,r:c.src.r},1))apiBg({a:'supprimer',t:c.src.t,r:c.src.r,sync:1});else api({a:'supprimer',t:c.src.t,r:c.src.r})})});
   document.querySelectorAll('[data-ev]').forEach(b=>b.onchange=()=>{const c=byId(b.dataset.ev);const v=b.checked;
     c.ev=v?['@coche']:undefined;c.src.ev=v;const sc=S.svc&&S.svc.cards.find(x=>x.t===c.src.t&&x.r===c.src.r);if(sc)sc.ev=v;saveSvcCache();
     apiBg({a:'coche',t:c.src.t,r:c.src.r,v})})}
-function tEdit(c){const s=c?c.src:{d:T.fd||'Nombres et opérations',c:T.fc||'',q:'',a:'',sh:'',qi:'',ai:'',ev:'FALSE'};
+function cardLocal(carte,del){const d=S.svc;if(!d)return false;const L=d.cards;
+  const i=L.findIndex(x=>x.t===carte.t&&x.r===carte.r);
+  if(del){if(i>=0)L.splice(i,1)}
+  else{const m=(L.find(x=>x.d===carte.d)||{}).m||'';
+    const o={t:carte.d,r:carte.r,m,d:carte.d,c:carte.c,q:carte.q,a:carte.a,sh:carte.sh,qi:carte.qi,ai:carte.ai,ev:carte.ev,nv:carte.nv};
+    if(i<0||carte.t!==carte.d)o.r=-Date.now();
+    if(i>=0)L[i]=o;else L.push(o)}
+  if(!(d.chapitres||[]).some(x=>x[2]===carte.c)&&!del)(d.chapitres=d.chapitres||[]).push([(L.find(x=>x.d===carte.d)||{}).m||'',carte.d,carte.c,true]);
+  saveSvcCache();applyData(d);return true}
+const pendingCard=c=>{if(c&&c.src&&c.src.r<0){toast("Un instant, cette carte est en train de s'enregistrer…");return true}return false};
+function tEdit(c){if(pendingCard(c))return;const s=c?c.src:{d:T.fd||'Nombres et opérations',c:T.fc||'',q:'',a:'',sh:'',qi:'',ai:'',ev:'FALSE'};
   const keys=Object.keys(IMG);const imgSel=(id,v)=>`<select id="${id}"><option value="">Aucune</option>${keys.map(k=>`<option ${k===v?'selected':''}>${esc(k)}</option>`).join('')}${v&&!keys.includes(v)?`<option selected>${esc(v)}</option>`:''}<option value="@url">Lien vers une image…</option></select>`;
   const chFor=d=>[...new Set(tCards().filter(x=>x.d===d).map(x=>x.c))];
   modal(`<h3>${c?'Modifier la carte':'Nouvelle carte'}</h3><form class="tform" id="tef">
@@ -798,7 +851,7 @@ function tEdit(c){const s=c?c.src:{d:T.fd||'Nombres et opérations',c:T.fc||'',q
   $('#tef').onsubmit=async e=>{e.preventDefault();const g=id=>$('#'+id).value.trim();
     const carte={t:c?s.t:'',r:c?s.r:0,d:g('teD'),c:g('teC'),q:g('teQ'),a:g('teA').split(/\n+/).map(x=>x.trim()).filter(Boolean).join(' / '),sh:g('teS'),qi:g('teQi'),ai:g('teAi'),ev:$('#teE').checked,nv:[...document.querySelectorAll('.teN:checked')].map(x=>x.value).join(', ')};
     if(!carte.c||!carte.q||!carte.a){toast('Il faut un chapitre, une question et une réponse.');return}
-    close();T.fd=carte.d;T.fc=carte.c;const j=await api({a:'carte',carte});if(!j)tEdit(c)}}
+    close();T.fd=carte.d;T.fc=carte.c;if(cardLocal(carte)){apiBg({a:'carte',carte,sync:1});return}const j=await api({a:'carte',carte});if(!j)tEdit(c)}}
 function tChapitres(){const ch=(S.svc&&S.svc.chapitres)||[];const cnt={};tCards().forEach(c=>cnt[c.c]=(cnt[c.c]||0)+1);
   $('#tBody').innerHTML=`<p class="muted">Coche les chapitres que les enfants peuvent réviser. Un chapitre décoché disparaît des jeux et du tirage au hasard des évaluations.</p>`+
   MAT_DOM.map(([m,ds])=>{const rows=ch.filter(x=>x[0]===m||ds.includes(x[1]));if(!rows.length)return'';return`<div class="tgroup"><h3>${esc(m)}</h3>${rows.map(x=>`<label class="tch"><input type="checkbox" data-chv="${esc(x[2])}" ${x[3]?'checked':''}><span>${esc(x[2])}</span><small>${esc(x[1])} · ${cnt[x[2]]||0} carte${(cnt[x[2]]||0)>1?'s':''}</small></label>`).join('')}</div>`}).join('');
@@ -972,7 +1025,11 @@ function paperEval(nom,cards,type,cor,lvl){lvl=lvl||(S.niveaux||[]).join('-');co
   printDoc((cor?'Corrigé – ':'')+nom,`<div class="sheet">${body}</div>`)}
 function tParam(){const L=S.niveaux||[];const links=L.length>1?L.map(l=>[l,classLink(SVC_ID)+(classLink(SVC_ID).includes('?')?'&':'?')+'n='+l]):[[L[0]||'',classLink(SVC_ID)]];
   $('#tBody').innerHTML=`<div class="tform"><div class="tnote"><b>Niveaux de ma classe</b><p class="small muted">Coche le niveau de ta classe, ou plusieurs pour une classe à plusieurs niveaux (ex. P3 et P4). Les enfants ne voient que les cartes de leur niveau (et celles sans niveau).</p><div style="display:flex;gap:8px;flex-wrap:wrap">${NIVS.map(l=>`<label class="evtog" style="border:2px solid var(--line);border-radius:12px;padding:6px 12px;font-size:17px"><input type="checkbox" class="tpNv" value="${l}" ${L.includes(l)?'checked':''}> ${l}</label>`).join('')}</div></div>
-  <div class="tnote"><b>${links.length>1?'Liens des tablettes (un par niveau)':'Lien des tablettes de la classe'}</b><p class="small muted">${links.length>1?'Donne à chaque groupe le lien (ou le QR code) de son niveau.':"C'est ce lien (ou le QR code qui l'ouvre) qu'il faut utiliser sur les iPad. Tu peux le mettre sur ton Padlet."}</p>
+  <div class="tnote"><b>Voix et micro</b><p class="small muted">Pour les plus jeunes ou les lecteurs en difficulté.</p>
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="flex:none">🔊 Lecture à voix haute :</span><select id="tpLire" style="width:auto">${[['non','Non'],['bouton','Bouton 🔊 (l\'enfant touche pour écouter)'],['auto','Automatique (chaque question est lue)']].map(([v,t])=>`<option value="${v}" ${(S.opt||{}).lire===v?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="evtog" style="margin:6px 0"><input type="checkbox" id="tpMic" ${(S.opt||{}).micro?'checked':''}> 🎤 Répondre au micro (jeu « J'écris » et questions écrites de l'évaluation)</label>
+      <p class="small muted" style="margin:4px 0 0">Le micro utilise la reconnaissance vocale de la tablette (sur iPad : Safari, et la dictée doit être autorisée). L'application n'enregistre pas la voix : elle reçoit seulement le texte reconnu, que l'enfant peut corriger avant de valider.</p></div>
+    <div class="tnote"><b>${links.length>1?'Liens des tablettes (un par niveau)':'Lien des tablettes de la classe'}</b><p class="small muted">${links.length>1?'Donne à chaque groupe le lien (ou le QR code) de son niveau.':"C'est ce lien (ou le QR code qui l'ouvre) qu'il faut utiliser sur les iPad. Tu peux le mettre sur ton Padlet."}</p>
   ${links.map(([l,u])=>`<div style="margin-top:10px">${links.length>1?`<b style="font-size:18px">${l}</b>`:''}<input readonly value="${esc(u)}" onclick="this.select()"><p style="text-align:center;margin:8px 0 0"><img src="${esc(qrImg(u))}" alt="QR code ${esc(l)}" width="${links.length>1?160:220}" height="${links.length>1?160:220}" style="background:#fff;border-radius:12px"><br><a href="${esc(qrImg(u))}" target="_blank" rel="noopener">Ouvrir le QR code${l&&links.length>1?' '+l:''} en grand</a></p></div>`).join('')}</div>
   <div class="tnote"><b>Décor de l'application</b><p class="small muted">Le décor change tout seul au fil de l'année (rentrée, automne, Noël, hiver, carnaval, printemps, été). Tu peux aussi en choisir un.</p><select id="tpTh">${Object.entries(SAISONS).map(([k,v])=>`<option value="${k}" ${k===((S.svc&&S.svc.theme)||'auto')?'selected':''}>${esc(v)}${k==='auto'?' – en ce moment : '+esc(SAISONS[saisonAuto()]):''}</option>`).join('')}</select></div>
   <form id="tpf" class="tnote"><b>Changer le code de l'espace enseignant</b><label>Nouveau code<input id="tpN" type="password" autocomplete="new-password" minlength="3"></label><label>Encore une fois<input id="tpN2" type="password" autocomplete="new-password"></label><div class="acts"><button>Changer le code</button></div></form>
@@ -980,6 +1037,7 @@ function tParam(){const L=S.niveaux||[];const links=L.length>1?L.map(l=>[l,class
   $('#tpf').onsubmit=async e=>{e.preventDefault();const a=$('#tpN').value.trim(),b=$('#tpN2').value.trim();if(a.length<3){toast('Au moins 3 caractères.');return}if(a!==b){toast('Les deux codes sont différents.');return}
     const j=await api({a:'code',nouveau:a});if(j){T.code=a;try{sessionStorage.setItem(TK,a);if(localStorage.getItem(TK))localStorage.setItem(TK,a)}catch(x){}toast('Nouveau code enregistré ✓')}};
   document.querySelectorAll('.tpNv').forEach(b=>b.onchange=()=>{const v=[...document.querySelectorAll('.tpNv:checked')].map(x=>x.value);S.niveaux=v;if(S.svc)S.svc.niveaux=v;saveSvcCache();apiBg({a:'niveaux',v});tParam()});
+  const optSave=()=>{S.opt=Object.assign({},S.opt,{lire:$('#tpLire').value,micro:$('#tpMic').checked});if(S.svc)S.svc.options=S.opt;saveSvcCache();apiBg({a:'options',v:S.opt})};$('#tpLire').onchange=optSave;$('#tpMic').onchange=optSave;
   $('#tpTh').onchange=e=>{applyDeco(e.target.value);if(S.svc)S.svc.theme=e.target.value;saveSvcCache();apiBg({a:'theme',v:e.target.value})};
   $('#tpOut').onclick=()=>{T.code='';T.res=null;try{sessionStorage.removeItem(TK);localStorage.removeItem(TK);localStorage.removeItem(RK)}catch(e){}if(MODE==='prof')tOpen();else $('#tBack').click();toast('Déconnecté.')}}
 
