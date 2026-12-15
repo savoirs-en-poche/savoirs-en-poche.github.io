@@ -449,7 +449,7 @@ function masked(c){const t=termOf(c);if(!t.length)return c.a;const g=generic(c);
 const cardByA=a=>S.cards.find(x=>x.a===a);
 const showA=a=>{const c=cardByA(a);return c?masked(c):a};
 const ANTO=[['ouvrir','fermer'],['ouvert','fermé'],['ouverte','fermée'],['mâles','femelles'],['mâle','femelle'],['conducteurs','isolants'],['conducteur','isolant'],['laissent passer','ne laissent pas passer'],['sédentaires','nomades'],['sédentaire','nomade'],['Paléolithique','Néolithique'],['aigus','obtus'],['aigu','obtus'],['majuscule','minuscule'],['parallèles','perpendiculaires'],['gauche','droite'],['avant','après'],['générateur','récepteur'],['toujours','jamais'],['Occident','Orient'],['occidentale','orientale'],['flamand','wallon'],['flamande','wallonne'],['infini','limité'],['matériel','immatériel'],['égaux','différents'],['égales','différentes'],['précises','au hasard'],['bon ordre','désordre'],['fermé','ouvert'],['chute','naissance'],['invention','disparition'],['étamine','pistil'],['pollen','nectar'],['dividende','diviseur','M'],['quotient','produit','M'],['somme','différence','M'],['facteurs','termes','M']];
-function mutate(c){const A=c.a.trim();if(/^(vrai|faux)$/i.test(A)||A.length<2)return[];const out=new Set();const keep=x=>{x=x.trim();if(x&&x.replace(/\s+/g,'')!==A.replace(/\s+/g,''))out.add(x)};
+function mutate(c){const A=c.a.trim();if(/^(vrai|faux)$/i.test(A)||A.length<2)return[];const out=new Set();const keep=x=>{x=x.trim().replace(/(^|[^\p{L}])([Ll])[ae] (?=[aeiouyhéèêëàâîïôûœ])/gu,(z,p,l)=>p+l+"'");if(x&&x.replace(/\s+/g,'')!==A.replace(/\s+/g,''))out.add(x)};
   for(const[a,b,onlyM]of ANTO){if(onlyM&&c.m!=='Mathématiques')continue;for(const[x,y]of[[a,b],[b,a]]){const re=new RegExp('(^|[^\\p{L}])('+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?=$|[^\\p{L}])','iu');const m=A.match(re);if(m){const rep=m[2][0]===m[2][0].toUpperCase()&&m[2][0]!==m[2][0].toLowerCase()?y[0].toUpperCase()+y.slice(1):y;keep(A.replace(re,'$1'+rep).replace(/(^|[^\p{L}])([Ll])'(?=[^aeiouyhéèêëàâîïôûœ\s])/gu,(z,p,l)=>p+(l==='L'?'Le ':'le ')))}}}
   const nums=[...A.matchAll(/\d+/g)];if(nums.length&&!/^\d+$/.test(A)&&!/^[×x:÷]/.test(A)){const m=nums[Math.floor(Math.random()*nums.length)];const v=+m[0];for(const w of[v+1,v-1,v+2].filter(x=>x>=2&&x!==v).slice(0,2))keep(A.slice(0,m.index)+w+A.slice(m.index+m[0].length))}
   const sep=A.includes(' / ')?' / ':A.includes(' – ')?' – ':null;if(sep){const p=A.split(sep);if(p.length>=3){const q=p.slice();const i=Math.floor(Math.random()*(q.length-1));[q[i],q[i+1]]=[q[i+1],q[i]];keep(q.join(sep))}}
@@ -458,7 +458,14 @@ function distract(c,n){const na=norm(c.a),ws=x=>new Set(norm(x).split(' ').filte
   const alts=new Set([c.a,...(c.raw||[]).flatMap(r=>String(r).split(/\s*\/\s*/))].map(rawN));
   const sub=(X,Y)=>X.size&&[...X].every(w=>Y.has(w));
   const bad=d=>{const nd=norm(d);if(!nd&&!d.trim())return true;if(nd&&nd===na)return true;if(alts.has(rawN(d)))return true;{const o=(S.all||S.cards||[]).find(x=>x.a===d&&x!==c);if(o&&o.raw&&good(c.a,o))return true}if(!/^\d+$/.test(nd)&&!/^\d+$/.test(na)){const WD=ws(d);if(sub(WA,WD)||sub(WD,WA)){const ng=W=>['non','pas','ne','n'].some(w=>W.has(w));if(ng(WA)!==ng(WD))return false;return !(c.a.length>25&&d.length>25)}}return false};
-  const r=[];for(let k=0;k<5&&r.length<n;k++)for(const d of distract0(c,n+2)){if(r.length>=n)break;if(!r.includes(d)&&!bad(d))r.push(d)}return r}
+  const key=x=>norm(x)||String(x).replace(/\s+/g,'');const r=[],K=new Set();const add=d=>{if(r.length<n&&!K.has(key(d))&&!bad(d)){K.add(key(d));r.push(d)}};
+  choices(c).forEach(add);for(let k=0;k<5&&r.length<n;k++)for(const d of distract0(c,n+2))add(d);return r}
+function choices(c){const A=c.a.trim(),na=norm(A);if(/^(oui|non)$/i.test(A))return[/^oui$/i.test(A)?'Non':'Oui'];if(!na||!(' '+norm(c.q)+' ').includes(' '+na+' '))return[];
+  let q=c.q.replace(/\(oui ou non\)/i,'').replace(/[?!.…\s]+$/,'');if(q.includes(':'))q=q.slice(q.lastIndexOf(':')+1);const i=q.lastIndexOf(' ou ');if(i<0)return[];
+  const N=A.split(/\s+/).length,last=p=>p.trim().split(/\s+/).slice(-N).join(' '),dig=/\d/.test(A);
+  const L=q.slice(0,i).split(/\s*,\s*/),R=q.slice(i+4);const parts=[last(L[L.length-1]),last(R)];
+  if(dig)L.slice(0,-1).forEach(p=>{if(/\d/.test(p))parts.push(last(p))});
+  const cap=/^\p{Lu}/u.test(A);return [...new Set(parts.map(p=>p.replace(/^[«"\s]+|[»"\s]+$/g,'')).filter(p=>p&&norm(p)!==na).map(p=>cap?p[0].toUpperCase()+p.slice(1):p))]}
 function distract0(c,n){const A=c.a.trim(),nA=norm(A);let pre=[];
   if(/^(vrai|faux)$/i.test(A))return[/^vrai$/i.test(A)?'Faux':'Vrai'].slice(0,n);
   {const m=A.match(/^([×x*:÷/])\s*(\d+(?:[.,]\d+)?)$/i);if(m){const opM=/[×x*]/i.test(m[1]),N=m[2];const pw=['10','100','1000'];const all=[];for(const o of ['× ',': '])for(const p of (pw.includes(N)?pw:[N,String(+N*10),String(+N/10||1)]))all.push(o+p);
