@@ -383,7 +383,7 @@ function renderKid(){$('#whoName').textContent=getName();drawEvals();const e=S.e
   $('#chapList').innerHTML=h||'<div class="empty">Pas encore de cartes.</div>';const mx=$('#mixAll');if(mx)mx.onclick=()=>{S.sel.clear();renderKid()};
   const pl=pool();$('#selInfo').textContent=S.sel.size?'('+pl.length+' cartes choisies)':'(toutes les matières mélangées : '+pl.length+' cartes)';
   $('#games').innerHTML=GAMES.map(g=>{const n=g.f?pl.filter(g.f).length:pl.length;return`<button class="game" data-g="${g.id}" ${n<g.min?'disabled title="Pas assez de cartes pour ce jeu"':''}><svg viewBox="0 0 64 64" aria-hidden="true">${g.ic}</svg><b>${g.nom}</b><span>${g.d}</span></button>`}).join('')}
-if(S.tab===undefined)S.tab='__all';if(/[?&]debug/.test(location.search))window.__dbg={distract,S,masked,mutate,numWords};
+if(S.tab===undefined)S.tab='__all';if(/[?&]debug/.test(location.search))window.__dbg={distract,S,masked,mutate,numWords,get good(){return good},rowsToCards};
 $('#mTabs').addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;S.tab=b.dataset.mt;renderKid()});
 $('#chapList').addEventListener('click',e=>{const am=e.target.closest('[data-allm]');if(am){const chs=byMat().get(am.dataset.allm)||[];const all=chs.every(ch=>S.sel.has(ch.k));chs.forEach(ch=>all?S.sel.delete(ch.k):S.sel.add(ch.k));renderKid();return}const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;S.sel.has(k)?S.sel.delete(k):S.sel.add(k);renderKid()});
 $('#games').addEventListener('click',e=>{const b=e.target.closest('.game');if(b&&!b.disabled)start(b.dataset.g)});
@@ -534,7 +534,8 @@ const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').re
 const stem=w=>w.length>3?w.replace(/[sx]$/,'').replace(/e$/,''):w;
 const itemOk=(W,alts)=>alts.some(ws=>ws.every(x=>W.has(stem(x))));
 const missing=(v,c)=>{if(!c.items)return[];const W=new Set(norm(v).split(' ').map(stem));return c.raw.filter((x,i)=>!itemOk(W,c.items[i]))};
-const good=(v,c)=>{v=String(v).replace(/(^|\s)[x*](?=\s*\d)/gi,'$1');const n=norm(v);if(n===norm(c.a)||(c.e&&n===norm(c.e)))return true;if(!c.items||!c.items.length)return false;const W=new Set(n.split(' ').map(stem));return c.items.every(alts=>itemOk(W,alts))};
+const sym=x=>String(x).replace(/\s+/g,'').replace(/[−–—]/g,'-').replace(/[x*]/gi,'×').replace(/=\/|\/=|!=|<>/g,'≠');
+const good=(v,c)=>{if(!norm(c.a)){const s=sym(v);if(!s)return false;if(s===sym(c.a))return true;if(!c.items||!c.items.length)return false}v=String(v).replace(/(^|\s)[x*](?=\s*\d)/gi,'$1');if(!norm(v))return false;const n=norm(v);if(n===norm(c.a)||(c.e&&n===norm(c.e)))return true;if(!c.items||!c.items.length)return false;const W=new Set(n.split(' ').map(stem));return c.items.every(alts=>itemOk(W,alts))};
 function ecris(c){$('#gBody').innerHTML=face(c,'q')+(c.multi?`<p class="hint">Écris les ${c.multi} réponses, séparées par une virgule, dans l'ordre que tu veux.</p>`:'')+`<form class="write" id="wf"><input id="wi" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" placeholder="Ta réponse">${micBtn()}<button>Valider</button></form><div class="fb" id="fb"></div>`;
   const wi=$('#wi');micBind(wi);autoSay(c.q);if(!micOn())wi.focus();$('#wf').onsubmit=e=>{e.preventDefault();if(G.lock)return;if(!wi.value.trim()){wi.focus();return}G.lock=1;const ok=good(wi.value,c);record(c,ok);wi.disabled=true;G.i++;
     $('#fb').innerHTML=ok?'<span style="color:var(--ok)">Bravo !</span>':`<span style="color:var(--cor)">${c.multi?'Il manquait : '+esc(missing(wi.value,c).join(', '))+'<br>Les '+c.multi+' réponses : '+esc(c.raw.join(', ')):'La réponse était : '+esc(c.e||c.a)}</span><div class="acts"><button id="nx">Suivant →</button></div>`;
