@@ -969,8 +969,7 @@ const POD_CSS=`.pod{text-align:center}.pod h3{font-size:26px;margin:0 0 4px}.pod
 .pod.big .pod-row{max-width:1000px;gap:28px}.pod.big h3{font-size:52px}.pod.big .pod-sub{font-size:24px}.pod.big .pod-name{font-size:44px;color:#fff}.pod.big .pod-prog{font-size:30px;color:#9df0b8}.pod.big .pod-step span{font-size:90px}
 .pod-empty{text-align:center;padding:20px}`;
 const CONFETTI=`(function(){const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;pointer-events:none';document.body.appendChild(c);const x=c.getContext('2d');let W,H;const rs=()=>{W=c.width=innerWidth;H=c.height=innerHeight};rs();addEventListener('resize',rs);const col=['#ffcd3c','#e8432f','#1f9d55','#3aa0d8','#fff','#ff7ac6'];const P=Array.from({length:160},()=>({x:Math.random()*W,y:Math.random()*-H,v:2+Math.random()*3,s:6+Math.random()*6,r:Math.random()*6,c:col[Math.floor(Math.random()*col.length)]}));let t=0;(function f(){x.clearRect(0,0,W,H);P.forEach(p=>{p.y+=p.v;p.x+=Math.sin((p.y+p.r*50)/40);p.r+=.05;if(p.y>H&&t<400)p.y=-10;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()});t++;if(t<900)requestAnimationFrame(f);else c.remove()})()})()`;
-function printDoc(title,body,land){const w=window.open('','_blank');if(!w){toast("Autorise l'ouverture des fenêtres pour imprimer.");return}
-  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+const DOC_CSS=land=>`
   @page{size:A4 ${land?'landscape':'portrait'};margin:10mm}
   body{margin:0;font:11pt/1.4 Arial,Helvetica,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .bar{position:sticky;top:0;background:#1e3a8a;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;font-weight:700}
@@ -998,8 +997,19 @@ function printDoc(title,body,land){const w=window.open('','_blank');if(!w){toast
   .app{border:1.5px solid #333;border-radius:8px;padding:6px 10px;margin:4mm 0;font-size:11pt;break-inside:avoid}
   .app span{display:inline-block;margin-right:16px}
   @media print{.bar{display:none}.sheet{padding:0}}
-  </style></head><body><div class="bar"><span style="flex:1">${esc(title)}</span><button onclick="print()">🖨 Imprimer</button></div>${body}</body></html>`);w.document.close()}
-function paperEval(nom,cards,type,cor,lvl){lvl=lvl||(S.niveaux||[]).join('-');const som=type!=='for';
+  `;
+function printDoc(title,body,land){const w=window.open('','_blank');if(!w){toast("Autorise l'ouverture des fenêtres pour imprimer.");return}
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${DOC_CSS(land)}</style></head><body><div class="bar"><span style="flex:1">${esc(title)}</span><button onclick="print()">🖨 Imprimer</button></div>${body}</body></html>`);w.document.close()}
+const CV_DEF={hl1:'Prénom : ______________________',hr1:'Date : ____ / ____ / ______',titre:'Savoirs en Poche : {nom}',ecole:'',showType:true,showNiv:true,fHead:'Arial',fCons:'Arial',fItem:'Script cole',size:12,consU:true,consB:true,banColor:'#d9d9d9',banStyle:'plein',banAlign:'center',appTitre:'Appréciation',appMots:"Acquis, En cours d'acquisition, Pas encore acquis",comment:true};
+const cvGet=()=>Object.assign({},CV_DEF,(S.svc&&S.svc.canevas)||{});
+const fontCss=f=>{f=String(f||'').replace(/["'<>;{}]/g,'').trim();return f?`"${f}",`:''};
+function cvCss(cv){const c=/^#[0-9a-f]{6}$/i.test(cv.banColor)?cv.banColor:'#d9d9d9';const sz=Math.min(20,Math.max(9,Number(cv.size)||12));
+  const ban=cv.banStyle==='contour'?`background:#fff;border:2px solid ${c}`:cv.banStyle==='trait'?`background:none;border:0;border-bottom:3px solid ${c};border-radius:0`:`background:${c};border:1px solid #777`;
+  return `<style>.hd td{font-family:${fontCss(cv.fHead)}Arial,sans-serif}.ban{${ban};text-align:${cv.banAlign==='left'?'left':'center'};font-family:${fontCss(cv.fHead)}Arial,sans-serif}
+  .cons{font-family:${fontCss(cv.fCons)}Arial,sans-serif;font-size:${sz}pt;text-decoration:${cv.consU?'underline':'none'}}.cons b{font-weight:${cv.consB?700:400}}
+  .it{font-family:${fontCss(cv.fItem)}"Script Ecole 2","Comic Sans MS",cursive;font-size:${sz}pt}.ecole{text-align:center;font-family:${fontCss(cv.fHead)}Arial,sans-serif;font-size:13pt;font-weight:700;margin:0 0 3mm}</style>`}
+function paperEval(nom,cards,type,cor,lvl){printDoc((cor?'Corrigé – ':'')+nom,`<div class="sheet">${paperBody(nom,cards,type,cor,lvl,cvGet())}</div>`)}
+function paperBody(nom,cards,type,cor,lvl,cv){lvl=lvl||(S.niveaux||[]).join('-');const som=type!=='for';
   const MO=['Mathématiques','Français','FHGES','FMTTN','Sciences'];const byM=new Map();
   cards.forEach(c=>{if(!byM.has(c.m))byM.set(c.m,new Map());const g=byM.get(c.m);if(!g.has(c.c))g.set(c.c,[]);g.get(c.c).push(c)});
   const mats=[...byM.keys()].sort((a,b)=>(MO.indexOf(a)+1||99)-(MO.indexOf(b)+1||99));
@@ -1016,13 +1026,54 @@ function paperEval(nom,cards,type,cor,lvl){lvl=lvl||(S.niveaux||[]).join('-');co
     const n=c.a.length>90||c.a.includes('\n')?2:1;
     return`<div class="it full">${q}${pic?`<img src="${esc(pic)}" alt="">`:''}${Array.from({length:n},(_,i)=>`<span class="lnf">${cor&&!i?ans(c):''}</span>`).join('')}</div>`};
   const tot=cards.reduce((s,c)=>s+pts(c),0);
-  let body=`<table class="hd" style="table-layout:fixed"><colgroup><col style="width:54%"><col style="width:32%"><col style="width:14%"></colgroup><tr><td>Prénom : ______________________</td><td colspan="2">Date : ____ / ____ / ______</td></tr>
-   <tr><td><div style="display:flex;align-items:center;gap:8px"><span style="flex:1">Savoirs en Poche : ${esc(nom)}${cor?' – <b>CORRIGÉ</b>':''}</span>${som?`<span class="bub">/${tot}</span>`:''}</div></td><td class="p">Évaluation ${som?'sommative':'formative'}</td><td class="p">${esc(lvl||"")}</td></tr></table>`;
+  const ttl=esc(String(cv.titre||'{nom}').includes('{nom}')?cv.titre:cv.titre+' : {nom}').replace(/\{nom\}/g,esc(nom));const sT=cv.showType!==false,sN=cv.showNiv!==false&&lvl;
+  const cols=sT&&sN?[54,32,14]:sT?[60,40]:sN?[84,16]:[100];
+  let body=cvCss(cv)+(cv.ecole?`<div class="ecole">${esc(cv.ecole)}</div>`:'')+`<table class="hd" style="table-layout:fixed"><colgroup>${cols.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><tr><td>${esc(cv.hl1||'')}</td>${cols.length>1?`<td colspan="${cols.length-1}">${esc(cv.hr1||'')}</td>`:''}</tr>
+   <tr><td><div style="display:flex;align-items:center;gap:8px"><span style="flex:1">${ttl}${cor?' – <b>CORRIGÉ</b>':''}</span>${som?`<span class="bub">/${tot}</span>`:''}</div></td>${sT?`<td class="p">Évaluation ${som?'sommative':'formative'}</td>`:''}${sN?`<td class="p">${esc(lvl)}</td>`:''}</tr></table>`;
   for(const m of mats){const g=byM.get(m);const mp=[...g.values()].flat().reduce((s,c)=>s+pts(c),0);
     body+=`<div class="ban">${esc(m)}${som?`<span class="bub">/${mp}</span>`:''}</div>`;let i=0;
     for(const[ch,L]of g){i++;const[v,rest]=verb(L);body+=`<div class="cons">${i}. ${esc(ch)}. <b>${v}</b>${rest?' '+rest:''}.</div><div class="items">${L.map(item).join('')}</div>`}
-    if(!som)body+=`<div class="app"><b>Appréciation ${esc(m)} :</b> <span>☐ Acquis</span><span>☐ En cours d'acquisition</span><span>☐ Pas encore acquis</span><br><br>Commentaire : ______________________________________________________</div>`}
-  printDoc((cor?'Corrigé – ':'')+nom,`<div class="sheet">${body}</div>`)}
+    if(!som){const mots=String(cv.appMots||'').split(/\s*[,;]\s*/).filter(Boolean);body+=`<div class="app"><b>${esc(cv.appTitre||'Appréciation')} ${esc(m)} :</b> ${mots.map(x=>`<span>☐ ${esc(x)}</span>`).join('')}${cv.comment!==false?'<br><br>Commentaire : ______________________________________________________':''}</div>`}}
+  return body}
+const CV_FONTS=['Arial','Verdana','Century Gothic','Calibri','Trebuchet MS','Comic Sans MS','Georgia','Times New Roman','Script cole','212 Baby Girl','JBCursive-V3','Belle Allure','OpenDyslexic'];
+const CV_SAMPLE=[{m:'Mathématiques',c:'Les signes',q:'Quel signe veut dire « plus » ?',a:'+'},{m:'Mathématiques',c:'Les signes',q:'Quel signe veut dire « égal » ?',a:'='},{m:'Mathématiques',c:'Les figures',q:'Combien de côtés a un triangle ?',a:'3'},{m:'Français',c:'La phrase',q:'Par quoi commence une phrase ?',a:'Une majuscule'},{m:'Français',c:'La phrase',q:'Par quoi se termine une phrase ?',a:'Un point'}];
+function cvEdit(){const cv=cvGet();let tp='som',tm=null;
+  const f=(id,lab,v,ph)=>`<label>${lab}<input id="${id}" value="${esc(v)}" ${ph?`placeholder="${esc(ph)}"`:''}></label>`;
+  const ff=(id,lab,v)=>`<label>${lab}<input id="${id}" list="cvFl" value="${esc(v)}"></label>`;
+  const ck=(id,lab,v)=>`<label class="evtog" style="margin:4px 0"><input type="checkbox" id="${id}" ${v?'checked':''}> ${lab}</label>`;
+  $('#cvBox').innerHTML=`<b>Canevas de l'évaluation papier</b><datalist id="cvFl">${CV_FONTS.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  <div class="cvg" style="display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.1fr);gap:16px;align-items:start;margin-top:8px">
+  <div class="tform" style="gap:4px">
+   <p class="small" style="margin:6px 0 0"><b>En-tête</b></p>
+   ${f('cvEc',"Nom de l'école (au-dessus, facultatif)",cv.ecole,'ex. École des Tilleuls')}
+   ${f('cvL1','Case en haut à gauche',cv.hl1)}${f('cvR1','Case en haut à droite',cv.hr1)}
+   ${f('cvTi','Titre ({nom} = nom de l’évaluation)',cv.titre)}
+   ${ck('cvST','Case « Évaluation sommative / formative »',cv.showType)}${ck('cvSN','Case du niveau (P1…P6)',cv.showNiv)}
+   <p class="small" style="margin:10px 0 0"><b>Polices</b> <span class="muted">– la police doit être installée sur l'ordinateur qui imprime</span></p>
+   ${ff('cvFH','En-tête et bandeaux',cv.fHead)}${ff('cvFC','Consignes',cv.fCons)}${ff('cvFI','Questions',cv.fItem)}
+   <label>Taille du texte (pt)<input id="cvSz" type="number" min="9" max="20" value="${esc(cv.size)}"></label>
+   ${ck('cvCU','Consignes soulignées',cv.consU)}${ck('cvCB','Verbe de la consigne en gras',cv.consB)}
+   <p class="small" style="margin:10px 0 0"><b>Bandeaux des matières</b></p>
+   <label style="display:flex;gap:10px;align-items:center">Couleur <input id="cvBC" type="color" value="${esc(cv.banColor)}" style="width:60px;height:36px;padding:2px"></label>
+   <label>Style<select id="cvBS">${[['plein','Fond coloré'],['contour','Contour coloré'],['trait','Trait en dessous']].map(([v,t])=>`<option value="${v}" ${cv.banStyle===v?'selected':''}>${t}</option>`).join('')}</select></label>
+   <label>Alignement<select id="cvBA">${[['center','Centré'],['left','À gauche']].map(([v,t])=>`<option value="${v}" ${cv.banAlign===v?'selected':''}>${t}</option>`).join('')}</select></label>
+   <p class="small" style="margin:10px 0 0"><b>Appréciation (évaluation formative)</b></p>
+   ${f('cvAT','Titre',cv.appTitre)}${f('cvAM','Cases à cocher (séparées par des virgules)',cv.appMots)}${ck('cvCo','Ligne « Commentaire »',cv.comment)}
+   <div class="acts" style="justify-content:space-between;margin-top:10px"><button type="button" class="soft" id="cvRst">Revenir au canevas de départ</button><button type="button" id="cvOk">Fermer</button></div>
+  </div>
+  <div><div style="display:flex;gap:6px;margin-bottom:6px"><button type="button" class="soft cvT" data-t="som">Sommative</button><button type="button" class="soft cvT" data-t="for">Formative</button></div>
+   <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;height:560px"><iframe id="cvPv" title="Aperçu du canevas" style="border:0;width:794px;height:1123px;transform:scale(.5);transform-origin:0 0"></iframe></div>
+   <p class="small muted" id="cvSv" style="margin:6px 0 0">Les changements sont enregistrés tout seuls.</p></div></div>`;
+  const read=()=>({ecole:$('#cvEc').value.trim(),hl1:$('#cvL1').value,hr1:$('#cvR1').value,titre:$('#cvTi').value,showType:$('#cvST').checked,showNiv:$('#cvSN').checked,fHead:$('#cvFH').value.trim(),fCons:$('#cvFC').value.trim(),fItem:$('#cvFI').value.trim(),size:Number($('#cvSz').value)||12,consU:$('#cvCU').checked,consB:$('#cvCB').checked,banColor:$('#cvBC').value,banStyle:$('#cvBS').value,banAlign:$('#cvBA').value,appTitre:$('#cvAT').value,appMots:$('#cvAM').value,comment:$('#cvCo').checked});
+  const fit=()=>{const box=$('#cvPv').parentElement;const k=box.clientWidth/794;$('#cvPv').style.transform=`scale(${k})`;box.style.height=Math.round(1123*k)+'px'};
+  const prev=cv=>{$('#cvPv').srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${DOC_CSS(false)}body{padding:0 10mm}</style></head><body><div class="sheet">${paperBody('Exemple',CV_SAMPLE,tp,false,(S.niveaux||[])[0]||'P1',cv)}</div></body></html>`;
+    document.querySelectorAll('.cvT').forEach(b=>b.classList.toggle('soft',b.dataset.t!==tp))};
+  const save=()=>{const v=read();if(S.svc)S.svc.canevas=v;saveSvcCache();prev(v);clearTimeout(tm);$('#cvSv').textContent='Enregistrement…';tm=setTimeout(()=>{apiBg({a:'canevas',v});$('#cvSv').textContent='✓ Enregistré'},700)};
+  $('#cvBox').querySelectorAll('input,select').forEach(x=>{x.oninput=save;x.onchange=save});
+  document.querySelectorAll('.cvT').forEach(b=>b.onclick=()=>{tp=b.dataset.t;prev(read())});
+  $('#cvRst').onclick=()=>ask('Revenir au canevas de départ ? Tes réglages seront remplacés.',()=>{if(S.svc)S.svc.canevas={};saveSvcCache();apiBg({a:'canevas',v:{}});cvEdit();toast('Canevas de départ remis ✓')},'Revenir au départ');
+  $('#cvOk').onclick=tParam;
+  prev(cv);fit();addEventListener('resize',fit,{once:true});setTimeout(fit,50);$('#cvBox').scrollIntoView({behavior:'smooth',block:'start'})}
 function tParam(){const L=S.niveaux||[];const links=L.length>1?L.map(l=>[l,classLink(SVC_ID)+(classLink(SVC_ID).includes('?')?'&':'?')+'n='+l]):[[L[0]||'',classLink(SVC_ID)]];
   $('#tBody').innerHTML=`<div class="tform"><div class="tnote"><b>Niveaux de ma classe</b><p class="small muted">Coche le niveau de ta classe, ou plusieurs pour une classe à plusieurs niveaux (ex. P3 et P4). Les enfants ne voient que les cartes de leur niveau (et celles sans niveau).</p><div style="display:flex;gap:8px;flex-wrap:wrap">${NIVS.map(l=>`<label class="evtog" style="border:2px solid var(--line);border-radius:12px;padding:6px 12px;font-size:17px"><input type="checkbox" class="tpNv" value="${l}" ${L.includes(l)?'checked':''}> ${l}</label>`).join('')}</div></div>
   <div class="tnote"><b>Voix et micro</b><p class="small muted">Pour les plus jeunes ou les lecteurs en difficulté.</p>
@@ -1031,6 +1082,7 @@ function tParam(){const L=S.niveaux||[];const links=L.length>1?L.map(l=>[l,class
       <p class="small muted" style="margin:4px 0 0">Le micro utilise la reconnaissance vocale de la tablette (sur iPad : Safari, et la dictée doit être autorisée). L'application n'enregistre pas la voix : elle reçoit seulement le texte reconnu, que l'enfant peut corriger avant de valider.</p></div>
     <div class="tnote"><b>${links.length>1?'Liens des tablettes (un par niveau)':'Lien des tablettes de la classe'}</b><p class="small muted">${links.length>1?'Donne à chaque groupe le lien (ou le QR code) de son niveau.':"C'est ce lien (ou le QR code qui l'ouvre) qu'il faut utiliser sur les iPad. Tu peux le mettre sur ton Padlet."}</p>
   ${links.map(([l,u])=>`<div style="margin-top:10px">${links.length>1?`<b style="font-size:18px">${l}</b>`:''}<input readonly value="${esc(u)}" onclick="this.select()"><p style="text-align:center;margin:8px 0 0"><img src="${esc(qrImg(u))}" alt="QR code ${esc(l)}" width="${links.length>1?160:220}" height="${links.length>1?160:220}" style="background:#fff;border-radius:12px"><br><a href="${esc(qrImg(u))}" target="_blank" rel="noopener">Ouvrir le QR code${l&&links.length>1?' '+l:''} en grand</a></p></div>`).join('')}</div>
+  <div class="tnote" id="cvBox"><b>Canevas de l'évaluation papier</b><p class="small muted">L'en-tête, les polices, les bandeaux et l'appréciation de tes évaluations imprimées.</p><button type="button" id="cvOpen">✏️ Modifier le canevas</button></div>
   <div class="tnote"><b>Décor de l'application</b><p class="small muted">Le décor change tout seul au fil de l'année (rentrée, automne, Noël, hiver, carnaval, printemps, été). Tu peux aussi en choisir un.</p><select id="tpTh">${Object.entries(SAISONS).map(([k,v])=>`<option value="${k}" ${k===((S.svc&&S.svc.theme)||'auto')?'selected':''}>${esc(v)}${k==='auto'?' – en ce moment : '+esc(SAISONS[saisonAuto()]):''}</option>`).join('')}</select></div>
   <form id="tpf" class="tnote"><b>Changer le code de l'espace enseignant</b><label>Nouveau code<input id="tpN" type="password" autocomplete="new-password" minlength="3"></label><label>Encore une fois<input id="tpN2" type="password" autocomplete="new-password"></label><div class="acts"><button>Changer le code</button></div></form>
   <div class="tnote"><button type="button" class="soft" id="tpOut">Se déconnecter sur cet appareil</button></div></div>`;
@@ -1038,6 +1090,7 @@ function tParam(){const L=S.niveaux||[];const links=L.length>1?L.map(l=>[l,class
     const j=await api({a:'code',nouveau:a});if(j){T.code=a;try{sessionStorage.setItem(TK,a);if(localStorage.getItem(TK))localStorage.setItem(TK,a)}catch(x){}toast('Nouveau code enregistré ✓')}};
   document.querySelectorAll('.tpNv').forEach(b=>b.onchange=()=>{const v=[...document.querySelectorAll('.tpNv:checked')].map(x=>x.value);S.niveaux=v;if(S.svc)S.svc.niveaux=v;saveSvcCache();apiBg({a:'niveaux',v});tParam()});
   const optSave=()=>{S.opt=Object.assign({},S.opt,{lire:$('#tpLire').value,micro:$('#tpMic').checked});if(S.svc)S.svc.options=S.opt;saveSvcCache();apiBg({a:'options',v:S.opt})};$('#tpLire').onchange=optSave;$('#tpMic').onchange=optSave;
+  $('#cvOpen').onclick=cvEdit;
   $('#tpTh').onchange=e=>{applyDeco(e.target.value);if(S.svc)S.svc.theme=e.target.value;saveSvcCache();apiBg({a:'theme',v:e.target.value})};
   $('#tpOut').onclick=()=>{T.code='';T.res=null;try{sessionStorage.removeItem(TK);localStorage.removeItem(TK);localStorage.removeItem(RK)}catch(e){}if(MODE==='prof')tOpen();else $('#tBack').click();toast('Déconnecté.')}}
 
