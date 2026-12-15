@@ -296,7 +296,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <div id="pBody"></div>
 </section>
 <section id="vT" class="wrap hide">
-  <div class="bar" style="justify-content:space-between"><h2 style="margin:0">Espace enseignant</h2><span id="tSync" class="small muted" aria-live="polite" style="margin-left:auto;margin-right:12px"></span><button class="soft" id="tBack" type="button">← Retour aux jeux</button></div>
+  <div class="bar" style="justify-content:space-between"><button class="soft hide" id="tCep" type="button" style="margin-right:12px">← Classe en Poche</button><h2 style="margin:0">Espace enseignant</h2><span id="tSync" class="small muted" aria-live="polite" style="margin-left:auto;margin-right:12px"></span><button class="soft" id="tBack" type="button">← Retour aux jeux</button></div>
   <div class="ttabs" id="tTabs">
     <button data-tt="cartes" aria-selected="true">Cartes</button>
     <button data-tt="chapitres" aria-selected="false">Chapitres visibles</button>
@@ -790,7 +790,8 @@ function tSetup(){modal(`<h3>Relier l'application à mon tableau</h3><p class="s
       const link=classLink(id);modal(`<h3>C'est relié ✓</h3><p>Ton tableau contient <b>${j.data.cards.length} cartes</b>.</p><p><b>Le lien des tablettes de ta classe</b> (à mettre sur ton Padlet ou en QR code) :</p><input readonly value="${esc(link)}" onclick="this.select()"><p style="text-align:center"><img src="${esc(qrImg(link))}" alt="QR code du lien de la classe" width="200" height="200" style="background:#fff;border-radius:12px"></p><p class="small muted">Tu les retrouveras à tout moment dans Espace enseignant → Paramètres.</p><div class="acts"><button type="button" id="tsGo">Ouvrir mon espace enseignant</button></div>`);
       try{localStorage.setItem('fc-prof-svc',id)}catch(e){}$('#tsGo').onclick=()=>{location.href=location.href.split('?')[0]+'?s='+id}}
     catch(x){$('#tse').style.color='var(--cor)';$('#tse').textContent="Je n'arrive pas à lire ce tableau. Vérifie que le déploiement est bien une « Application Web » avec l'accès « Tout le monde », puis réessaie."}}}
-function tLogin(){modal(`<h3>Espace enseignant</h3><p class="muted small">Entre ton code pour continuer.</p><form id="tlf" class="tform"><input id="tlc" type="password" autocomplete="off" aria-label="Code" placeholder="Code"><label class="evtog" style="font-weight:600"><input type="checkbox" id="tlr"> Se souvenir sur cet appareil</label><p class="small" id="tle" style="color:var(--cor)"></p><div class="acts"><button type="button" class="soft" id="tlx">Annuler</button><button>Entrer</button></div></form><p class="small" style="margin-top:14px;text-align:center"><a href="#" id="tlnew">Nouvel enseignant ? Relier l'application à mon tableau</a></p>`);
+function tLogin(){modal(`<h3>Espace enseignant</h3><p class="muted small">Entre ton code pour continuer.</p><form id="tlf" class="tform"><input id="tlc" type="password" autocomplete="off" aria-label="Code" placeholder="Code"><label class="evtog" style="font-weight:600"><input type="checkbox" id="tlr"> Se souvenir sur cet appareil</label><p class="small" id="tle" style="color:var(--cor)"></p><div class="acts"><button type="button" class="soft" id="tlx">Annuler</button><button>Entrer</button></div></form><p class="small" style="margin-top:14px;text-align:center"><a href="#" id="tlnew">Nouvel enseignant ? Relier l'application à mon tableau</a></p>${$('#tCep')&&!$('#tCep').classList.contains('hide')?'<p class="small" style="text-align:center;margin:6px 0 0"><a href="#" id="tlcep">← Revenir à Classe en Poche</a></p>':''}`);
+  if($('#tlcep'))$('#tlcep').onclick=e=>{e.preventDefault();$('#tCep').onclick()};
   $('#tlx').onclick=close;$('#tlnew').onclick=e=>{e.preventDefault();tSetup()};
   $('#tlf').onsubmit=async e=>{e.preventDefault();const c=$('#tlc').value.trim();if(!c)return;$('#tle').textContent='Vérification…';
     try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({a:'login',code:c})});const j=await r.json();
@@ -800,7 +801,10 @@ function tLogin(){modal(`<h3>Espace enseignant</h3><p class="muted small">Entre 
 function tOpen(){if(!T.code){try{T.code=localStorage.getItem(TK)||''}catch(e){}}
   if(!T.code){if(MODE==='prof'){show('vT');document.querySelectorAll('#tTabs [data-tt]').forEach(b=>b.setAttribute('aria-selected','false'));$('#tBody').innerHTML='<div class="tnote" style="text-align:center;padding:30px"><p style="font-size:18px">Bienvenue dans ton Espace enseignant.</p><button type="button" id="tLog">Entrer mon code</button></div>';$('#tLog').onclick=tLogin}return tLogin()}
   show('vT');renderT()}
-if(MODE==='prof'){window.__PROF=1;$('#btnProf').classList.add('hide');$('#tBack').classList.add('hide');document.title='Savoirs en Poche – Espace enseignant';show('vT')}else{$('#btnProf').classList.add('hide');$('#btnProf').onclick=null}
+if(MODE==='prof'){window.__PROF=1;{const q=new URLSearchParams(location.search);let v=(q.has('depuis')||q.has('retour'))?{r:q.get('retour')||''}:null;
+    try{if(v)sessionStorage.setItem('fc-cep',JSON.stringify(v));else v=JSON.parse(sessionStorage.getItem('fc-cep')||'null')}catch(e){}
+    if(v){const r=/^(https?:\/\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(v.r)&&!/^(javascript|data|vbscript|file):/i.test(v.r)?v.r:'';const b=$('#tCep');b.classList.remove('hide');
+      b.onclick=()=>{if(r){location.href=r;return}if(window.opener&&!window.opener.closed){window.close();return}if(history.length>1){history.back();return}window.close();setTimeout(()=>toast('Ferme cette fenêtre pour revenir à Classe en Poche.'),300)}}}$('#btnProf').classList.add('hide');$('#tBack').classList.add('hide');document.title='Savoirs en Poche – Espace enseignant';show('vT')}else{$('#btnProf').classList.add('hide');$('#btnProf').onclick=null}
 $('#tBack').onclick=()=>{if(getName()){renderKid();show('vKid')}else showName()};
 $('#tTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');if(!b)return;if(!T.code)return tLogin();T.tab=b.dataset.tt;renderT()});
 function renderT(){document.querySelectorAll('#tTabs [data-tt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tt===T.tab));
