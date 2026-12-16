@@ -1124,7 +1124,7 @@ function bulkParse(txt,d0,c0,nv0){const out=[],err=[];const lines=String(txt).sp
     q=(q||'').trim();a=(a||'').trim();
     if(!ALLDOM.includes(d)){err.push(`Ligne ${i+1} : domaine inconnu « ${d||''} »`);return}
     if(!q||!a){err.push(`Ligne ${i+1} : il manque ${q?'la réponse':'la question'}`);return}
-    if(!String(c||'').trim()){err.push(`Ligne ${i+1} : il manque le chapitre`);return}
+    if(!String(c||'').trim())c='Divers';
     const key=d+'|'+q;if(seen.has(key)||S.all.some(x=>x.d===d&&x.q.trim()===q)){err.push(`Ligne ${i+1} : déjà dans la banque (« ${q.slice(0,50)} »)`);return}seen.add(key);
     out.push({d,c:String(c).trim(),q,a,sh:String(sh||'').trim(),qi:'',ai:'',nv:String(nv||'').toUpperCase().replace(/\s+/g,' ').trim()})});
   return{out,err}}
@@ -1181,7 +1181,7 @@ function tBulk(){const NV=S.niveaux||[];const chs=[...new Set(tCards().map(c=>c.
   const upd=()=>{const {out,err}=rd();$('#bP').innerHTML=(out.length?`<p style="color:var(--ok);font-weight:800;margin:4px 0">✓ ${out.length} carte${out.length>1?'s':''} prête${out.length>1?'s':''}</p><ul class="small" style="margin:0 0 6px;max-height:140px;overflow:auto">${out.slice(0,50).map(c=>`<li><b>${esc(c.q)}</b> → ${esc(c.a)}${c.sh?` <i>(${esc(c.sh)})</i>`:''} <span class="muted">· ${esc(c.d)} › ${esc(c.c)}${c.nv?' · '+esc(c.nv):''}</span></li>`).join('')}</ul>`:'')+(err.length?`<p style="color:var(--cor);margin:4px 0">${err.slice(0,8).map(esc).join('<br>')}${err.length>8?'<br>…':''}</p>`:'');
     const b=$('#bGo');b.disabled=!out.length;b.textContent=out.length?`Ajouter ${out.length} carte${out.length>1?'s':''}`:'Ajouter'};
   ['bT','bD','bC'].forEach(id=>$('#'+id).addEventListener('input',upd));document.querySelectorAll('.bN').forEach(x=>x.onchange=upd);$('#bD').onchange=upd;
-  $('#bF').onchange=e=>{const f=e.target.files[0];if(!f)return;$('#bFi').textContent='Lecture du fichier…';bulkFile(f,(txt,skip)=>{const t=$('#bT');t.value=(t.value.trim()?t.value.trim()+'\n':'')+txt;$('#bFi').textContent=`« ${f.name} » : ${txt.split('\n').filter(l=>l.trim()&&!/^\s*##/.test(l)).length} ligne(s) lue(s)${skip?`, ${skip} paragraphe(s) de texte ignoré(s)`:''}. Vérifie ci-dessous puis ajoute.`;upd()})};
+  $('#bF').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!$('#bC').value.trim())$('#bC').value=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim().slice(0,60);$('#bFi').textContent='Lecture du fichier…';bulkFile(f,(txt,skip)=>{const t=$('#bT');t.value=(t.value.trim()?t.value.trim()+'\n':'')+txt;$('#bFi').textContent=`« ${f.name} » : ${txt.split('\n').filter(l=>l.trim()&&!/^\s*##/.test(l)).length} ligne(s) lue(s)${skip?`, ${skip} paragraphe(s) de texte ignoré(s)`:''}. Vérifie ci-dessous puis ajoute.`;upd()})};
   $('#bX').onclick=close;$('#bGo').onclick=async()=>{const {out}=rd();if(!out.length)return;const b=$('#bGo');b.disabled=true;b.textContent='Ajout en cours… (quelques secondes)';
     const j=await api({a:'cartes',cartes:out},'Ajout des cartes…');if(j){close();toast(`${j.n||0} carte${(j.n||0)>1?'s':''} ajoutée${(j.n||0)>1?'s':''} ✓`);tCartes()}else{b.disabled=false;upd()}};
   upd();$('#bT').focus()}
