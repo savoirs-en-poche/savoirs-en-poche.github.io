@@ -175,6 +175,9 @@ body{background-image:var(--deco-bg,none);background-attachment:fixed}
 .game:not(:disabled):hover{transform:translateY(-3px)}.game{transition:transform .15s}
 .errbox{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
 .errb{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 3px var(--cor);border-radius:12px;padding:6px 12px;font:800 15px Nunito,sans-serif;display:inline-flex;gap:8px;align-items:center}
+.errb.wkb{box-shadow:inset 0 0 0 3px #e0a800}.errb.wkb .nb{background:#e0a800;color:#1b1f3b}.errb.wkb[aria-pressed=true]{background:#e0a800;color:#1b1f3b;box-shadow:none}.errb.wkb[aria-pressed=true] .nb{background:#fff;color:#1b1f3b}
+.wk[aria-pressed=true]{background:#fff3c4;box-shadow:inset 0 0 0 2px #e0a800}.wkbar{margin:6px 0 10px}
+#demoBan{position:sticky;top:0;z-index:60;background:#ffcd3c;color:#1b1f3b;text-align:center;padding:6px 12px;font:600 14px Nunito,Arial,sans-serif}#demoBan a{color:#1b1f3b;font-weight:800}
 .errb[aria-pressed=true]{background:var(--cor);color:#fff;box-shadow:none}.errb .nb{background:var(--cor);color:#fff;border-radius:99px;padding:0 8px;font-size:13px}.errb[aria-pressed=true] .nb{background:#fff;color:var(--cor)}
 .gapf{display:block;line-height:2.2}.gap{display:inline-block;width:auto;max-width:100%;font:inherit;font-weight:800;color:#1e3a8a;border:none;border-bottom:4px solid #ffcd3c;background:#fff8dc;border-radius:8px 8px 0 0;padding:0 8px;margin:0 4px;text-align:center}
 .gap.okk{border-color:#1f8f5f;background:#e3f6ec}.gap.koo{border-color:#e8432f;background:#fde7e4}.gapok{display:block;margin:16px auto 0;font:800 17px Nunito,sans-serif}.ordi:disabled,.clsw:disabled{opacity:1}
@@ -348,6 +351,49 @@ const IMG={"cube": "data:image/webp;base64,UklGRgIJAABXRUJQVlA4IPYIAABQOQCdASpAA
 <script>
 {
 const $=s=>document.querySelector(s);
+/* ===== Mode démonstration (?demo=1) : la banque est lue en ligne, tout le reste reste sur l'appareil ===== */
+const DEMO=(()=>{try{return new URLSearchParams(location.search).has('demo')}catch(e){return false}})();
+const DEMO_ID='AKfycbDemoSavoirsEnPocheDemonstration0000000';
+if(DEMO){const of=window.fetch.bind(window),K='fc-demo-v1';
+  const ld=()=>{try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}},sv=x=>{try{localStorage.setItem(K,JSON.stringify(x))}catch(e){}};
+  const matOf=d=>{const f=MAT_DOM.find(([m,ds])=>ds.includes(d));return f?f[0]:''};
+  const fmt=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`};
+  const seed=data=>{const L=(data.niveaux||[])[0]||'P3';const cs=data.cards.filter(c=>!c.nv||String(c.nv).includes(L));const by={};cs.forEach(c=>(by[c.c]=by[c.c]||[]).push(c));
+    const chs=Object.keys(by).filter(k=>by[k].length>=4).slice(0,4);const kids=['Emma','Noah','Lina','Adam','Zoé','Louis'];const rows=[];let t=Date.now()-6*864e5;let h=7;
+    const rnd=()=>{h=(h*9301+49297)%233280;return h/233280};
+    kids.forEach((k,ki)=>chs.forEach((ch,ci)=>{for(let g=0;g<1+(ki+ci)%2;g++){const L2=by[ch].slice(0,8);const miss=[],hit=[];L2.forEach((c,j)=>{const hard=(j*7+ci*3)%5===0;(rnd()<(hard?.65:.18)+ki*.03?miss:hit).push(c.q.replace(/\s+/g,' ').slice(0,80))});
+      t+=3600e3*(2+rnd()*20);rows.push([fmt(Math.min(t,Date.now()-6e4)),k,['Quiz','Relie',"J'écris",'Cartes à retourner'][(ki+g)%4],ch,hit.length,L2.length,(miss.join(' | ')+REV_SEP+hit.join(' | ')).slice(0,3000)])}}));return rows};
+  const results=rows=>{const jeux={},evals=[],lignes=[];rows.forEach(r=>{const [date,nom,jeu,ch,ok,n,err]=r;if(/^Évaluation/.test(jeu)){evals.push({date,nom,ev:jeu.replace(/^Évaluation\s*:\s*/,''),ch,ok,n,err});return}
+    lignes.push({date,nom,jeu,ch,ok,n,err});const k=nom+'\u0001'+ch;jeux[k]=jeux[k]||{nom,ch,ok:0,n:0,last:date};jeux[k].ok+=ok;jeux[k].n+=n;jeux[k].last=date});return{jeux:Object.values(jeux),evals,lignes}};
+  let base=null;const getBase=async()=>{if(base)return base;base=ld();if(base&&base.data)return base;let data=null;
+    try{const r=await of('https://script.google.com/macros/s/'+SVC_DEFAULT+'/exec');const j=await r.json();data=j.data}catch(e){}
+    if(!data)data={cards:[],chapitres:[],evName:'Évaluation',evUse:true,rand:[],theme:'auto',niveaux:['P3'],options:{},canevas:{}};
+    data.options=Object.assign({},data.options||{});base={data,rows:seed(data),code:'demo'};sv(base);return base};
+  const addCard=(D,c)=>{const d=c.d,m=matOf(d);if(!m)return 0;const r=1+Math.max(1,...D.cards.filter(x=>x.t===d).map(x=>+x.r||0));D.cards.push({t:d,r,m,d,c:c.c||'Divers',q:c.q,a:c.a,sh:c.sh||'',qi:c.qi||'',ai:c.ai||'',ev:!!c.ev,nv:c.nv||''});
+    if(!D.chapitres.some(x=>x[1]===d&&x[2]===(c.c||'Divers')))D.chapitres.push([m,d,c.c||'Divers',true]);return r};
+  window.fetch=async(u,o)=>{if(!String(u).includes(DEMO_ID))return of(u,o);const st=await getBase(),D=st.data;const out=x=>new Response(JSON.stringify(x),{headers:{'content-type':'application/json'}});
+    if(!o||!o.method||o.method==='GET')return out({ok:true,data:D});let p={};try{p=JSON.parse(o.body||'{}')}catch(e){}const a=p.a,res={ok:true};
+    if(a==='resultat'){st.rows.push([fmt(Date.now()),String(p.nom||'?'),String(p.jeu||''),String(p.ch||''),+p.ok||0,+p.n||0,String(p.rev||'')]);sv(st);return out(res)}
+    if(String(p.code||'')!==st.code)return out({ok:false,err:'code'});
+    if(a==='carte'){const c=p.carte;const x=c.t&&c.r?D.cards.find(k=>k.t===c.t&&k.r==c.r):null;if(x){Object.assign(x,{d:c.d,c:c.c,q:c.q,a:c.a,sh:c.sh||'',qi:c.qi||'',ai:c.ai||'',nv:c.nv||'',m:matOf(c.d)});if(c.ev!==undefined)x.ev=c.ev===true;if(x.t!==c.d){x.t=c.d;x.r=1+Math.max(1,...D.cards.filter(k=>k.t===c.d&&k!==x).map(k=>+k.r||0))}res.t=x.t;res.r=x.r;
+        if(!D.chapitres.some(y=>y[1]===c.d&&y[2]===c.c))D.chapitres.push([matOf(c.d),c.d,c.c,true])}else{res.r=addCard(D,c);res.t=c.d}}
+    else if(a==='cartes'){let n=0;(p.cartes||[]).slice(0,200).forEach(c=>{if(c&&matOf(c.d)&&String(c.q||'').trim()&&String(c.a||'').trim()&&!D.cards.some(k=>k.d===c.d&&k.q.trim()===String(c.q).trim())){addCard(D,c);n++}});res.n=n}
+    else if(a==='supprimer')D.cards=D.cards.filter(k=>!(k.t===p.t&&k.r==p.r));
+    else if(a==='coche'){const x=D.cards.find(k=>k.t===p.t&&k.r==p.r);if(x)x.ev=!!p.v}
+    else if(a==='chapitre')D.chapitres.forEach(x=>{if(x[2]===p.c)x[3]=!!p.v});
+    else if(a==='evaluation'){if(p.nom!==undefined)D.evName=p.nom;if(p.use!==undefined)D.evUse=!!p.use;if(p.rand)D.rand=D.rand.map(([m,n])=>[m,p.rand[m]!==undefined?+p.rand[m]:n]);if(p.decocher)D.cards.forEach(k=>k.ev=false)}
+    else if(a==='options')D.options=p.v||{};else if(a==='niveaux')D.niveaux=p.v||[];else if(a==='canevas')D.canevas=p.v||{};else if(a==='theme')D.theme=p.v;
+    else if(a==='code')st.code=String(p.nouveau||'demo').trim()||'demo';
+    else if(a==='eleveSupprimer'){const n0=st.rows.length;st.rows=st.rows.filter(r=>r[1]!==p.nom);res.n=n0-st.rows.length}
+    else if(a==='eleveRenommer'){res.n=0;st.rows.forEach(r=>{if(r[1]===p.nom){r[1]=p.vers;res.n++}})}
+    else if(a==='toutEffacer'){res.n=st.rows.length;st.rows=[]}
+    if(/^(resultats|eleveSupprimer|eleveRenommer|toutEffacer)$/.test(a))res.data=results(st.rows);else if(a!=='login')res.data=D;
+    sv(st);return out(res)};
+  addEventListener('DOMContentLoaded',()=>{});
+  const showBanner=()=>{if(document.getElementById('demoBan'))return;const b=document.createElement('div');b.id='demoBan';b.innerHTML=`<b>Mode démonstration</b> · tes essais restent sur cet appareil, rien n'est envoyé.${/enseignant/.test(location.pathname)?' Code enseignant : <b>demo</b>.':''} <a href="#" id="demoReset">Recommencer la démo</a>`;document.body.prepend(b);
+    document.getElementById('demoReset').onclick=e=>{e.preventDefault();try{localStorage.removeItem(K);localStorage.removeItem('fc-svc-data-'+DEMO_ID)}catch(x){}location.reload()}};
+  if(document.body)showBanner();else addEventListener('DOMContentLoaded',showBanner)}
+
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -399,7 +445,7 @@ const GAMES=[
  {id:'ordre',nom:"Range dans l'ordre",d:'Remets les éléments dans le bon ordre.',min:1,hide0:1,f:c=>!!ordItems(c),ic:'<rect x="6" y="8" width="16" height="14" rx="4" fill="#2a4bd7"/><rect x="24" y="25" width="16" height="14" rx="4" fill="#1f8f5f"/><rect x="42" y="42" width="16" height="14" rx="4" fill="#e8432f"/><path d="M14 26v8a6 6 0 0 0 6 6M32 43v3a6 6 0 0 0 6 6" stroke="#1b1f3b" stroke-width="3" fill="none" stroke-linecap="round"/>'},
  {id:'classe',nom:'Classe-les',d:'Range chaque mot dans la bonne colonne.',min:1,hide0:1,f:c=>!!clsItems(c),ic:'<rect x="4" y="10" width="26" height="46" rx="5" fill="#2a4bd7"/><rect x="34" y="10" width="26" height="46" rx="5" fill="#e8432f"/><rect x="9" y="18" width="16" height="7" rx="3" fill="#fff"/><rect x="39" y="18" width="16" height="7" rx="3" fill="#fff"/><rect x="9" y="30" width="16" height="7" rx="3" fill="#ffcd3c"/>'},
  {id:'ecris',nom:"J'écris",d:'Tape la réponse toi-même (tables, mots courts).',min:1,f:c=>c.a.length<=22||(c.k&&c.k.length),ic:'<rect x="6" y="38" width="52" height="16" rx="5" fill="#8a4fd8"/><path d="M42 8l10 10-22 22H20V30z" fill="#ffcd3c" stroke="#1b1f3b" stroke-width="2"/>'}];
-function pool(){if(S.errOnly){const l=errCards();if(l.length)return l;S.errOnly=false}const all=S.sel.size?S.cards.filter(c=>S.sel.has(chKey(c))):S.cards;return all}
+function pool(){if(S.errOnly){const l=errCards();if(l.length)return l;S.errOnly=false}if(S.weekOnly){const l=weekCards();if(l.length)return l;S.weekOnly=false}const all=S.sel.size?S.cards.filter(c=>S.sel.has(chKey(c))):S.cards;return all}
 function renderKid(){$('#whoName').textContent=getName();drawEvals();const e=S.eleves.find(x=>x.id===S.me)||{id:S.me||'local',nom:'',col:'#2a4bd7'};const p=progOf(e.id);
   $('#meAv').textContent=(e.nom||'?')[0].toUpperCase();$('#meAv').style.background=e.col;$('#meName').textContent='Bonjour '+e.nom+' !'+(S.lvl&&(S.niveaux||[]).length>1?' ('+S.lvl+')':'');if(S.askLvl&&MODE!=='prof')setTimeout(askLevel,60);
   $('#stStars').textContent=p.xp||0;$('#stKnown').textContent=S.cards.filter(c=>boxOf(p,c.id)>=3).length+' / '+S.cards.length;$('#stDays').textContent=Object.keys(p.d||{}).length;
@@ -410,9 +456,10 @@ function renderKid(){$('#whoName').textContent=getName();drawEvals();const e=S.e
   else for(const[m,chs]of BM){if(m!==S.tab)continue;const all=chs.every(ch=>S.sel.has(ch.k));h+=`<div class="mat" style="--mc:${matColor(m)}"><div class="mhead"><h3 style="margin:0">${esc(m)}</h3><button class="linkb" type="button" data-allm="${esc(m)}">${all?'Tout enlever':'Tout choisir'}</button></div>`;const doms=new Map();chs.forEach(ch=>{if(!doms.has(ch.d))doms.set(ch.d,[]);doms.get(ch.d).push(ch)});
     for(const[d,list]of doms){h+=(d&&d!==m?`<p class="dom">${esc(d)}</p>`:'')+'<div class="chaps">'+list.map(ch=>{const on=S.sel.has(ch.k);const kn=ch.cards.filter(c=>boxOf(p,c.id)>=3).length,tot=ch.cards.length;return`<button class="chip" data-k="${esc(ch.k)}" aria-pressed="${on}"><span>${esc(ch.c)}</span><span class="ms" title="Cartes acquises">${kn===tot&&tot?'⭐ ':''}${kn}/${tot}<span class="bar"><i style="width:${Math.round(mastery(p,ch.cards)*100)}%"></i></span></span></button>`}).join('')+'</div>'}h+='</div>'}
   $('#chapList').innerHTML=h||'<div class="empty">Pas encore de cartes.</div>';const mx=$('#mixAll');if(mx)mx.onclick=()=>{S.sel.clear();renderKid()};
-  const pl=pool();const ne=errCards().length;$('#selInfo').textContent=S.errOnly?'(mes erreurs : '+pl.length+' carte'+(pl.length>1?'s':'')+')':S.sel.size?'('+pl.length+' cartes choisies)':'(toutes les matières mélangées : '+pl.length+' cartes)';
-  $('#errBox').innerHTML=ne?`<button type="button" class="errb" id="errB" aria-pressed="${!!S.errOnly}">🔁 ${S.errOnly?'Je révise mes erreurs':'Mes erreurs'} <span class="nb">${ne}</span></button>${S.errOnly?'<button type="button" class="linkb" id="errX">Revenir à mes chapitres</button>':''}`:'<span class="small muted">🎉 Aucune erreur à revoir</span>';
-  {const b=$('#errB');if(b)b.onclick=()=>{S.errOnly=!S.errOnly;renderKid()};const x=$('#errX');if(x)x.onclick=()=>{S.errOnly=false;renderKid()}}
+  const pl=pool();const ne=errCards().length;$('#selInfo').textContent=S.errOnly?'(mes erreurs : '+pl.length+' carte'+(pl.length>1?'s':'')+')':S.weekOnly?'(cartes de la semaine : '+pl.length+')':S.sel.size?'('+pl.length+' cartes choisies)':'(toutes les matières mélangées : '+pl.length+' cartes)';
+  const nw=weekCards().length;
+  $('#errBox').innerHTML=(nw?`<button type="button" class="errb wkb" id="wkB" aria-pressed="${!!S.weekOnly}">⭐ Cartes de la semaine <span class="nb">${nw}</span></button>`:'')+(ne?`<button type="button" class="errb" id="errB" aria-pressed="${!!S.errOnly}">🔁 ${S.errOnly?'Je révise mes erreurs':'Mes erreurs'} <span class="nb">${ne}</span></button>`:'<span class="small muted">🎉 Aucune erreur à revoir</span>')+(S.errOnly||S.weekOnly?'<button type="button" class="linkb" id="errX">Revenir à mes chapitres</button>':'');
+  {const b=$('#errB');if(b)b.onclick=()=>{S.errOnly=!S.errOnly;if(S.errOnly)S.weekOnly=false;renderKid()};const w=$('#wkB');if(w)w.onclick=()=>{S.weekOnly=!S.weekOnly;if(S.weekOnly)S.errOnly=false;renderKid()};const x=$('#errX');if(x)x.onclick=()=>{S.errOnly=false;S.weekOnly=false;renderKid()}}
   $('#games').innerHTML=GAMES.map(g=>{const n=g.f?pl.filter(g.f).length:pl.length;if(g.hide0&&!n)return'';return`<button class="game" data-g="${g.id}" ${n<g.min?'disabled title="Pas assez de cartes pour ce jeu"':''}><svg viewBox="0 0 64 64" aria-hidden="true">${g.ic}</svg><b>${g.nom}</b><span>${g.d}</span></button>`}).join('')}
 if(S.tab===undefined)S.tab='__all';if(/[?&]debug/.test(location.search))window.__dbg={distract,S,masked,mutate,numWords,get good(){return good},rowsToCards,get pick(){return pick},get ordItems(){return ordItems},get clsItems(){return clsItems},get gapOk(){return gapOk},errCards:()=>errCards(),start:id=>start(id)};
 
@@ -537,7 +584,7 @@ const QK='fc-envois';
 const getQ=()=>{try{return JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){return[]}};
 const putQ=q=>{try{localStorage.setItem(QK,JSON.stringify(q.slice(-200)))}catch(e){}};
 async function post(d){if(d.s&&d.s!==SVC_DEFAULT){const r=await fetch('https://script.google.com/macros/s/'+d.s+'/exec',{method:'POST',body:JSON.stringify({a:'resultat',nom:d.nom,jeu:d.jeu,ch:d.ch,ok:d.ok,n:d.n,rev:d.rev})});const j=await r.json();if(!j.ok)throw j.err;return}const b=new URLSearchParams();for(const k in F)b.append(F[k],String(d[k]??'').slice(0,1500));await fetch(FORM,{method:'POST',mode:'no-cors',body:b})}
-async function flush(){if(flush.busy)return;flush.busy=1;for(let i=0;i<300;i++){const q=getQ();if(!q.length)break;const d=q[0];try{await post(d)}catch(e){break}putQ(getQ().filter(x=>x.id!==d.id))}flush.busy=0}
+async function flush(){if(flush.busy)return;flush.busy=1;if(!DEMO){const q0=getQ();if(q0.some(x=>x.s===DEMO_ID))putQ(q0.filter(x=>x.s!==DEMO_ID))}for(let i=0;i<300;i++){const q=getQ().filter(x=>DEMO?x.s===DEMO_ID:true);if(!q.length)break;const d=q[0];try{await post(d)}catch(e){break}putQ(getQ().filter(x=>x.id!==d.id))}flush.busy=0}
 const REV_SEP=' ‖ Réussi : ';
 function revTxt(miss,hit){miss=[...new Set(miss)];hit=[...new Set(hit)].filter(q=>!miss.some(m=>m===q||m.startsWith(q+' → ')));let t=miss.join(' | ');if(hit.length)t+=REV_SEP+hit.join(' | ');return t.slice(0,3000)}
 function revParse(t){t=String(t||'');const i=t.indexOf(REV_SEP);const a=i<0?t:t.slice(0,i),b=i<0?'':t.slice(i+REV_SEP.length);const sp=x=>x.split(' | ').map(y=>y.trim()).filter(Boolean);return{miss:sp(a),hit:sp(b),known:i>=0}}
@@ -549,9 +596,10 @@ let G=null;
 /* Répétition espacée (boîtes) : une carte ratée revient tout de suite, une carte réussie revient de plus en plus tard */
 const INTV=[0,0,1,3,7,14];
 const dueAt=e=>e[3]+INTV[Math.min(e[0],5)]*864e5;
-function pick(list,n){const p=progOf(S.me),now=Date.now();return list.map(c=>{const e=p.k[c.id];let s;
+function pick(list,n){const p=progOf(S.me),now=Date.now(),W=weekSet();return list.map(c=>{const e=p.k[c.id];let s;
   if(!e)s=1+Math.random();else{const late=(now-dueAt(e))/864e5;s=late>=0?(e[0]<=1?-2:0)-Math.min(late,10)*.08+Math.random():3+e[0]+Math.random()*1.5}
-  return{c,s}}).sort((a,b)=>a.s-b.s).slice(0,n).map(x=>x.c)}
+  if(W.has(c.id))s-=2.5;return{c,s}}).sort((a,b)=>a.s-b.s).slice(0,n).map(x=>x.c)}
+const weekSet=()=>new Set((S.opt&&S.opt.semaine)||[]);const weekCards=()=>{const w=weekSet();return S.cards.filter(c=>w.has(c.id))};
 const isErr=(p,c)=>{const e=p.k[c.id];return!!(e&&e[0]<=1&&e[2]>0)};
 const errCards=()=>{const p=progOf(S.me);return S.cards.filter(c=>isErr(p,c))};
 
@@ -913,9 +961,9 @@ const SVC_DEFAULT='AKfycbzKjvBXK9WQNLxW1fihzsBLPW_wtOG0Wa8s7KWFUpfYnZOCxuW-jOyG6
 const svcFrom=u=>{const m=String(u||'').trim().match(/^(?:https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?macros\/s\/)?([A-Za-z0-9_-]{20,})(?:\/exec)?\/?$/);return m?m[1]:''};
 const MODE='eleve';/*MODE*/
 const KID_BASE='https://savoirs-en-poche.github.io/';
-const SVC_ID=(()=>{let p='';try{p=new URLSearchParams(location.search).get('s')||''}catch(e){}if(!svcFrom(p)&&MODE==='prof'){try{p=localStorage.getItem('fc-prof-svc')||''}catch(e){}}return svcFrom(p)||SVC_DEFAULT})();
+const SVC_ID=(()=>{if(DEMO)return DEMO_ID;let p='';try{p=new URLSearchParams(location.search).get('s')||''}catch(e){}if(!svcFrom(p)&&MODE==='prof'){try{p=localStorage.getItem('fc-prof-svc')||''}catch(e){}}return svcFrom(p)||SVC_DEFAULT})();
 const TK='fc-tcode-'+SVC_ID;
-const classLink=id=>KID_BASE+(id===SVC_DEFAULT?'':'?s='+id);
+const classLink=id=>DEMO?KID_BASE+'?demo=1':KID_BASE+(id===SVC_DEFAULT?'':'?s='+id);
 const qrImg=u=>'https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data='+encodeURIComponent(u);
 const SVC_URL='https://script.google.com/macros/s/'+SVC_ID+'/exec';
 const MAT_DOM=[['Mathématiques',['Nombres et opérations','Grandeurs','Géométrie','Traitement de données']],['Français',['Lire','Écrire']],['FHGES',['Histoire','Géographie','Économique et sociale']],['FMTTN',['Numérique']],['Sciences',['Sciences']]];
@@ -984,12 +1032,15 @@ const tCards=()=>S.all.filter(c=>c.src);
 const domOpts=(sel,all)=>(all?`<option value="">Tous les domaines</option>`:'')+MAT_DOM.map(([m,ds])=>`<optgroup label="${esc(m)}">${ds.map(d=>`<option ${d===sel?'selected':''}>${esc(d)}</option>`).join('')}</optgroup>`).join('');
 function tCartes(){const all=tCards();const chs=[...new Set(all.filter(c=>!T.fd||c.d===T.fd).map(c=>c.c))].sort((a,b)=>a.localeCompare(b,'fr'));
   if(T.fc&&!chs.includes(T.fc))T.fc='';
-  const NV=S.niveaux||[];const classOk=c=>!NV.length||NV.some(l=>lvlOk(c,l));const q=norm(T.q);const L=all.filter(c=>(!T.fd||c.d===T.fd)&&(!T.fc||c.c===T.fc)&&(T.fl===''||(T.fl==='@cl'||T.fl===undefined?classOk(c):T.fl==='—'?!(c.niv&&c.niv.length):lvlOk(c,T.fl)))&&(!q||norm(c.q+' '+c.a).includes(q)));
-  $('#tBody').innerHTML=`<div class="bar"><button id="tNew">+ Nouvelle carte</button><select id="tFd">${domOpts(T.fd,1)}</select><select id="tFl" aria-label="Niveau"><option value="@cl" ${T.fl==='@cl'||T.fl===undefined?'selected':''}>Ma classe${NV.length?' ('+NV.join(', ')+')':''}</option><option value="" ${T.fl===''?'selected':''}>Toute la banque</option>${NIVS.map(l=>`<option ${T.fl===l?'selected':''}>${l}</option>`).join('')}<option value="—" ${T.fl==='—'?'selected':''}>Sans niveau</option></select><select id="tFc"><option value="">Tous les chapitres</option>${chs.map(c=>`<option ${c===T.fc?'selected':''}>${esc(c)}</option>`).join('')}</select><input type="search" id="tQ" placeholder="Rechercher…" value="${esc(T.q)}"></div>
+  const NV=S.niveaux||[];const classOk=c=>!NV.length||NV.some(l=>lvlOk(c,l));const q=norm(T.q);const WK=weekSet();const L=all.filter(c=>(!T.fwk||WK.has(c.id))&&(!T.fd||c.d===T.fd)&&(!T.fc||c.c===T.fc)&&(T.fl===''||(T.fl==='@cl'||T.fl===undefined?classOk(c):T.fl==='—'?!(c.niv&&c.niv.length):lvlOk(c,T.fl)))&&(!q||norm(c.q+' '+c.a).includes(q)));
+  $('#tBody').innerHTML=`<div class="bar"><button id="tNew">+ Nouvelle carte</button><button class="soft" id="tBulk" type="button">📋 Plusieurs cartes</button><select id="tFd">${domOpts(T.fd,1)}</select><select id="tFl" aria-label="Niveau"><option value="@cl" ${T.fl==='@cl'||T.fl===undefined?'selected':''}>Ma classe${NV.length?' ('+NV.join(', ')+')':''}</option><option value="" ${T.fl===''?'selected':''}>Toute la banque</option>${NIVS.map(l=>`<option ${T.fl===l?'selected':''}>${l}</option>`).join('')}<option value="—" ${T.fl==='—'?'selected':''}>Sans niveau</option></select><select id="tFc"><option value="">Tous les chapitres</option>${chs.map(c=>`<option ${c===T.fc?'selected':''}>${esc(c)}</option>`).join('')}</select><input type="search" id="tQ" placeholder="Rechercher…" value="${esc(T.q)}"></div>
   <p class="small muted">${L.length} carte${L.length>1?'s':''} · coche « Éval » pour mettre une carte dans l'évaluation.</p>
+  <div class="tnote wkbar"><b>⭐ Cartes de la semaine : ${WK.size}</b> <span class="small muted">— les élèves les voient en premier et peuvent jouer seulement avec elles (20 au maximum).</span> ${WK.size?`<button type="button" class="soft" id="tWkF" aria-pressed="${!!T.fwk}">${T.fwk?'Voir toutes les cartes':'Voir seulement celles-ci'}</button> <button type="button" class="soft" id="tWkX">Vider la liste</button>`:'<span class="small muted">Touche « ☆ Semaine » sur une carte pour l\'ajouter.</span>'}</div>
   <div class="tlist">${L.map(c=>`<div class="titem"><div class="ch">${esc(c.m)} › ${esc(c.d)} › ${esc(c.c)}${S.hidden.has(norm(c.c))?'<span class="badge">chapitre masqué</span>':''}${(c.niv||[]).map(l=>`<span class="badge lv">${l}</span>`).join('')}</div><div class="q">${esc(c.q)}</div><div class="a">${esc(c.a)}${c.e?`<br><i>J'écris : ${esc(c.e)}</i>`:''}</div>
-    <div class="acts2"><label class="evtog"><input type="checkbox" data-ev="${c.id}" ${c.ev&&c.ev.includes('@coche')?'checked':''}>Éval</label><button class="soft" data-ed="${c.id}">Modifier</button><button class="bad" data-del="${c.id}" aria-label="Supprimer">🗑</button></div></div>`).join('')||(all.length&&(T.fl==='@cl'||T.fl===undefined)&&NV.length?'<p class="muted">Aucune carte pour ta classe ('+NV.join(', ')+'). Crée-en avec « + Nouvelle carte », ou choisis « Toute la banque » pour voir les autres.</p>':'<p class="muted">Aucune carte ici.</p>')}</div>`;
-  $('#tNew').onclick=()=>tEdit(null);
+    <div class="acts2"><button type="button" class="soft wk" data-wk="${c.id}" aria-pressed="${WK.has(c.id)}" title="Carte de la semaine">${WK.has(c.id)?'⭐':'☆'} Semaine</button><label class="evtog"><input type="checkbox" data-ev="${c.id}" ${c.ev&&c.ev.includes('@coche')?'checked':''}>Éval</label><button class="soft" data-ed="${c.id}">Modifier</button><button class="bad" data-del="${c.id}" aria-label="Supprimer">🗑</button></div></div>`).join('')||(all.length&&(T.fl==='@cl'||T.fl===undefined)&&NV.length?'<p class="muted">Aucune carte pour ta classe ('+NV.join(', ')+'). Crée-en avec « + Nouvelle carte », ou choisis « Toute la banque » pour voir les autres.</p>':'<p class="muted">Aucune carte ici.</p>')}</div>`;
+  $('#tNew').onclick=()=>tEdit(null);$('#tBulk').onclick=tBulk;
+  document.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{const w=weekSet();const id=b.dataset.wk;if(w.has(id))w.delete(id);else{if(w.size>=20){toast('20 cartes au maximum.');return}w.add(id)}wkSave([...w]);tCartes()});
+  {const f=$('#tWkF');if(f)f.onclick=()=>{T.fwk=!T.fwk;tCartes()};const x=$('#tWkX');if(x)x.onclick=()=>ask('Vider la liste des cartes de la semaine ?',()=>{T.fwk=false;wkSave([]);tCartes()},'Vider')}
   $('#tFd').onchange=e=>{T.fd=e.target.value;T.fc='';tCartes()};$('#tFl').onchange=e=>{T.fl=e.target.value;tCartes()};$('#tFc').onchange=e=>{T.fc=e.target.value;tCartes()};
   $('#tQ').oninput=e=>{T.q=e.target.value;clearTimeout(tCartes.t);tCartes.t=setTimeout(()=>{tCartes();const i=$('#tQ');i.focus();i.setSelectionRange(i.value.length,i.value.length)},350)};
   const byId=id=>all.find(c=>c.id===id);
@@ -1059,6 +1110,94 @@ function tEval(){const d=S.svc||{};const rand=Object.fromEntries((d.rand||[]).ma
     evLocal({nom,use:$('#tvU').checked,rand:rnd});toast("C'est enregistré : l'évaluation est proposée aux enfants.")}}
 const pctCol=p=>p==null?'transparent':`hsl(${Math.round(p*120)} 70% ${document.documentElement.dataset.theme==='dark'?'30%':'82%'})`;
 const RK='fc-res-'+SVC_ID;
+
+/* ===== Cartes de la semaine (enseignant) ===== */
+function wkSave(ids){S.opt=Object.assign({},S.opt,{semaine:ids.slice(0,20)});if(S.svc)S.svc.options=S.opt;saveSvcCache();apiBg({a:'options',v:S.opt})}
+
+/* ===== Ajout de plusieurs cartes d'un coup ===== */
+const ALLDOM=MAT_DOM.flatMap(x=>x[1]);
+function bulkParse(txt,d0,c0,nv0){const out=[],err=[];const lines=String(txt).split(/\r?\n/);const seen=new Set();
+  let cc=c0,dd=d0;const domOf=x=>ALLDOM.find(D=>norm(D)===norm(x))||'';lines.forEach((ln,i)=>{if(!ln.trim())return;{const m=ln.match(/^\s*##\s*(.+)$/);if(m){const t=m[1].trim();const dm=domOf(t);if(dm){dd=dm;return}
+      const sp=t.split(/\s*(?:›|>|:|–|—|-)\s+/);if(sp.length>1&&domOf(sp[0])){dd=domOf(sp[0]);cc=sp.slice(1).join(' ').trim();return}cc=t;return}}let d=dd,c=cc,q,a,sh='',nv=nv0;
+    if(ln.includes('\t')){const k=ln.split('\t').map(x=>x.trim());if(ALLDOM.includes(k[0])){[d,c,q,a,sh='',nv=nv0]=k;if(!nv)nv=nv0}else if(/^(domaine|matière|question)$/i.test(k[0]))return;else[q,a,sh='']=k}
+    else{const k=ln.split(/\s*;\s*/);[q,a,sh='']=k}
+    q=(q||'').trim();a=(a||'').trim();
+    if(!ALLDOM.includes(d)){err.push(`Ligne ${i+1} : domaine inconnu « ${d||''} »`);return}
+    if(!q||!a){err.push(`Ligne ${i+1} : il manque ${q?'la réponse':'la question'}`);return}
+    if(!String(c||'').trim()){err.push(`Ligne ${i+1} : il manque le chapitre`);return}
+    const key=d+'|'+q;if(seen.has(key)||S.all.some(x=>x.d===d&&x.q.trim()===q)){err.push(`Ligne ${i+1} : déjà dans la banque (« ${q.slice(0,50)} »)`);return}seen.add(key);
+    out.push({d,c:String(c).trim(),q,a,sh:String(sh||'').trim(),qi:'',ai:'',nv:String(nv||'').toUpperCase().replace(/\s+/g,' ').trim()})});
+  return{out,err}}
+
+/* ===== Import d'un fichier Word (.docx) : tableaux Question | Réponse | Réponse courte, ou lignes « Question ; Réponse » ===== */
+async function docxXml(file){const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);let e=buf.length-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const td=new TextDecoder();
+  for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)break;const comp=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=td.decode(buf.subarray(p+46,p+46+nl));if(name==='word/document.xml'){const st=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true);const data=buf.subarray(st,st+cs);
+      if(comp===0)return td.decode(data);if(comp!==8||typeof DecompressionStream==='undefined')throw new Error('deflate');
+      const out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();return td.decode(out)}
+    p+=46+nl+xl+cl}throw new Error('noword')}
+function docxLines(xml){const doc=new DOMParser().parseFromString(xml,'application/xml');const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const body=doc.getElementsByTagNameNS(W,'body')[0];if(!body)return{lines:[],skip:0};
+  const ptxt=p=>{let s='';const w=doc.createTreeWalker(p,NodeFilter.SHOW_ELEMENT);let n=w.currentNode;while(n){if(n.namespaceURI===W){if(n.localName==='t')s+=n.textContent;else if(n.localName==='tab')s+='\t';else if(n.localName==='br')s+=' '}n=w.nextNode()}return s.replace(/\u00a0/g,' ')};
+  const style=p=>{const ps=p.getElementsByTagNameNS(W,'pStyle')[0];return ps?(ps.getAttributeNS(W,'val')||ps.getAttribute('w:val')||''):''};
+  const it=[];
+  for(const el of [...body.children]){if(el.namespaceURI!==W)continue;
+    if(el.localName==='p'){const t=ptxt(el).replace(/[ ]+/g,' ').trim();if(!t)continue;it.push({h:/^(heading|titre|title)\s*\d?$/i.test(style(el)),t});continue}
+    if(el.localName==='tbl'){let defT=false;for(const tr of el.children){if(tr.localName!=='tr')continue;const cells=[...tr.children].filter(c=>c.localName==='tc').map(tc=>[...tc.getElementsByTagNameNS(W,'p')].map(ptxt).map(x=>x.replace(/\t/g,' ').trim()).filter(Boolean).join(' / '));
+        const full=cells.filter(Boolean);if(!full.length)continue;if(full.length===1){it.push({h:true,t:full[0]});continue}
+        if(/^(n°|no|num[ée]ro|question|questions|mot|mots|terme|notion|domaine|matière)\b/i.test(cells[0].trim())&&/^(r[ée]ponse|r[ée]ponses|d[ée]finition|explication|chapitre)\b/i.test((cells[1]||'').trim())){defT=/^d[ée]finition/i.test(cells[1].trim());continue}
+        const c2=/^\d+[.)]?$/.test(cells[0].trim())&&cells.length>2?cells.slice(1):cells;if(defT&&c2[0]&&!/^définis/i.test(c2[0]))c2[0]='Définis : '+c2[0].replace(/[.:\s]+$/,'')+'.';it.push({row:c2})}}}
+  const out=[];let skip=0;const num=x=>x.replace(/^\s*(?:\d+\s*[.)]|[-•–*])\s+/,'');
+  const isQ=t=>/\?\s*$/.test(t),isQm=t=>t.match(/^(?:q|question)\s*\d*\s*[:.)\-–]\s*(.+)$/i),isRm=t=>t.match(/^(?:r|rép|réponse|reponse)\s*\d*\s*[:.)\-–]\s*(.+)$/i);
+  for(let k=0;k<it.length;k++){const x=it[k];
+    if(x.row){out.push(x.row.join('\t'));continue}
+    if(x.h){out.push('## '+x.t);continue}
+    let t=num(x.t);const nx=it[k+1]&&!it[k+1].h&&!it[k+1].row?num(it[k+1].t):null;
+    const qm=isQm(t);if(qm&&nx&&isRm(nx)){out.push(qm[1].trim()+' ; '+isRm(nx)[1].trim());k++;continue}
+    if(t.includes(';')||t.includes('\t')){out.push(t);continue}
+    let m=t.match(/^(.{2,200}?)\s*(?:→|=>|->)\s*(.{1,200})$/);if(m){out.push(m[1]+' ; '+m[2]);continue}
+    m=t.match(/^(.{1,120}?\?)\s*(?:r[ée]ponse\s*:)?\s*([^?]{1,120})$/i);if(m&&m[2].trim()&&!/^\s*$/.test(m[2])){out.push(m[1].trim()+' ; '+m[2].trim());continue}
+    if(isQ(t)&&nx&&!isQ(nx)&&nx.length<=200){const r=isRm(nx);out.push(t+' ; '+(r?r[1]:nx).trim());k++;continue}
+    m=t.match(/^([^:?–]{2,40}?)\s*:\s*(.{3,300})$/);if(m&&/\p{L}{2}/u.test(m[2])&&!/^(consigne|nom|prénom|date|classe|titre|remarque|attention|exemple|exemples)$/i.test(m[1].trim())){out.push('Définis : '+m[1].trim()+'. ; '+m[2].trim());continue}
+    m=t.match(/^(.{1,60}?[\d)]\s*)=\s*(.{1,40})$/);if(m){out.push(m[1].trim()+' = ? ; '+m[2].trim());continue}
+    skip++}
+  return{lines:out,skip}}
+async function bulkFile(file,done){try{let lines=[],skip=0;
+    if(/\.docx$/i.test(file.name)){const r=docxLines(await docxXml(file));lines=r.lines;skip=r.skip}
+    else if(/\.(txt|csv|tsv)$/i.test(file.name)){lines=(await file.text()).split(/\r?\n/)}
+    else throw new Error('format');
+    done(lines.join('\n'),skip)}
+  catch(e){toast(/format/.test(e.message)?'Choisis un fichier Word (.docx) ou texte (.txt).':/deflate/.test(e.message)?'Cette tablette ne sait pas ouvrir ce fichier : essaie sur un ordinateur.':'Je n\'arrive pas à lire ce fichier. Un ancien fichier .doc doit d\'abord être enregistré en .docx.')}}
+function tBulk(){const NV=S.niveaux||[];const chs=[...new Set(tCards().map(c=>c.c))].sort((a,b)=>a.localeCompare(b,'fr'));
+  modal(`<h3>Ajouter plusieurs cartes</h3><div class="tform">
+    <div class="row2"><label>Domaine<select id="bD">${domOpts(T.fd||'Nombres et opérations')}</select></label><label>Chapitre<input id="bC" list="bCl" value="${esc(T.fc||'')}"><datalist id="bCl">${chs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label></div>
+    <label>Niveau</label><div style="display:flex;gap:6px;flex-wrap:wrap">${NIVS.map(l=>`<label class="evtog"><input type="checkbox" class="bN" value="${l}" ${NV.includes(l)?'checked':''}> ${l}</label>`).join('')}</div>
+    <div class="tnote" style="margin:4px 0 10px"><b>📄 Importer un fichier Word</b><p class="small muted" style="margin:4px 0 8px">Le document peut avoir un tableau (question, réponse, réponse courte), des questions suivies de leur réponse, des lignes « Q : » et « R : », « question → réponse » ou « mot : définition ». Un titre dans le document devient le chapitre des cartes qui suivent ; un titre qui est un domaine (ex. « Sciences », « Écrire », « Histoire ») change le domaine.</p><input type="file" id="bF" accept=".docx,.txt,.csv,.tsv,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><p class="small" id="bFi" style="margin:6px 0 0"></p></div>
+    <label>Une carte par ligne : <b>Question ; Réponse ; Réponse courte</b> (la réponse courte est facultative)<textarea id="bT" rows="9" placeholder="Combien de côtés a un triangle ? ; 3&#10;Le pluriel de cheval est … ? ; chevaux&#10;Quelle est la capitale de la Belgique ? ; Bruxelles ; Bruxelles"></textarea></label>
+    <p class="help">Tu peux aussi coller des lignes copiées d'un tableur, avec les colonnes <b>Domaine, Chapitre, Question, Réponse, Réponse courte, Niveau</b> : elles sont reconnues toutes seules. Avec seulement deux ou trois colonnes (Question, Réponse, Réponse courte), le domaine, le chapitre et le niveau choisis ci-dessus sont utilisés. Une ligne « ## Nom du chapitre » change le chapitre des lignes suivantes.</p>
+    <div id="bP" class="small"></div></div><div class="acts"><button type="button" class="soft" id="bX">Annuler</button><button type="button" id="bGo" disabled>Ajouter</button></div>`);
+  const rd=()=>{const nv=[...document.querySelectorAll('.bN:checked')].map(x=>x.value).join(', ');return bulkParse($('#bT').value,$('#bD').value,$('#bC').value,nv)};
+  const upd=()=>{const {out,err}=rd();$('#bP').innerHTML=(out.length?`<p style="color:var(--ok);font-weight:800;margin:4px 0">✓ ${out.length} carte${out.length>1?'s':''} prête${out.length>1?'s':''}</p><ul class="small" style="margin:0 0 6px;max-height:140px;overflow:auto">${out.slice(0,50).map(c=>`<li><b>${esc(c.q)}</b> → ${esc(c.a)}${c.sh?` <i>(${esc(c.sh)})</i>`:''} <span class="muted">· ${esc(c.d)} › ${esc(c.c)}${c.nv?' · '+esc(c.nv):''}</span></li>`).join('')}</ul>`:'')+(err.length?`<p style="color:var(--cor);margin:4px 0">${err.slice(0,8).map(esc).join('<br>')}${err.length>8?'<br>…':''}</p>`:'');
+    const b=$('#bGo');b.disabled=!out.length;b.textContent=out.length?`Ajouter ${out.length} carte${out.length>1?'s':''}`:'Ajouter'};
+  ['bT','bD','bC'].forEach(id=>$('#'+id).addEventListener('input',upd));document.querySelectorAll('.bN').forEach(x=>x.onchange=upd);$('#bD').onchange=upd;
+  $('#bF').onchange=e=>{const f=e.target.files[0];if(!f)return;$('#bFi').textContent='Lecture du fichier…';bulkFile(f,(txt,skip)=>{const t=$('#bT');t.value=(t.value.trim()?t.value.trim()+'\n':'')+txt;$('#bFi').textContent=`« ${f.name} » : ${txt.split('\n').filter(l=>l.trim()&&!/^\s*##/.test(l)).length} ligne(s) lue(s)${skip?`, ${skip} paragraphe(s) de texte ignoré(s)`:''}. Vérifie ci-dessous puis ajoute.`;upd()})};
+  $('#bX').onclick=close;$('#bGo').onclick=async()=>{const {out}=rd();if(!out.length)return;const b=$('#bGo');b.disabled=true;b.textContent='Ajout en cours… (quelques secondes)';
+    const j=await api({a:'cartes',cartes:out},'Ajout des cartes…');if(j){close();toast(`${j.n||0} carte${(j.n||0)>1?'s':''} ajoutée${(j.n||0)>1?'s':''} ✓`);tCartes()}else{b.disabled=false;upd()}};
+  upd();$('#bT').focus()}
+
+/* ===== Cartes les plus ratées par la classe ===== */
+function topMissed(R){const test=n=>/^\s*t\s*e\s*s\s*t/i.test(n);const M={};const key=q=>q.split(' → ')[0].replace(/\s+/g,' ').trim();
+  [...(R.lignes||[]),...(R.evals||[])].filter(x=>!test(x.nom)).forEach(x=>{const p=revParse(x.err);p.miss.forEach(q=>{const k=key(q);const o=(M[k]=M[k]||{q:k,ch:x.ch,miss:0,hit:0,kids:new Set()});o.miss++;o.kids.add(x.nom)});p.hit.forEach(q=>{const k=key(q);const o=(M[k]=M[k]||{q:k,ch:x.ch,miss:0,hit:0,kids:new Set()});o.hit++})});
+  return Object.values(M).filter(o=>o.miss>0).map(o=>{const c=S.all.find(c=>{const a=c.q.replace(/\s+/g,' ').trim();return a===o.q||a.slice(0,80)===o.q||a.slice(0,90)===o.q});return Object.assign(o,{card:c,rate:o.hit/(o.hit+o.miss)})})
+    .sort((a,b)=>b.kids.size-a.kids.size||b.miss-a.miss||a.rate-b.rate).slice(0,12)}
+function missHtml(R){const L=topMissed(R);if(!L.length)return'';
+  return`<div class="tnote" id="tMiss"><b>🔎 Les cartes les plus ratées par la classe</b><p class="small muted" style="margin:4px 0 8px">Pour choisir quoi retravailler en remédiation (jeux et évaluations, prénoms « TEST » exclus).</p>
+  <div class="rwrap"><table class="rtab"><tr><th></th><th>Carte</th><th>Chapitre</th><th>Élèves qui l'ont ratée</th><th>Réussite</th></tr>${L.map((o,i)=>`<tr><td><input type="checkbox" class="mSel" data-i="${i}" ${o.card?'checked':'disabled'} aria-label="Choisir"></td><td style="text-align:left">${esc(o.q)}${o.card?`<br><small class="muted">→ ${esc(o.card.a.split('\n')[0].slice(0,80))}</small>`:''}</td><td>${esc(o.ch)}</td><td class="p">${o.kids.size} <small class="muted">(${o.miss} erreur${o.miss>1?'s':''})</small></td><td class="p" style="background:${pctCol(o.rate)}">${Math.round(o.rate*100)}%</td></tr>`).join('')}</table></div>
+  <p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="soft" id="mWk">⭐ Mettre les cartes cochées en « cartes de la semaine »</button><button type="button" class="soft" id="mPr">🖨 Imprimer pour la remédiation</button></p></div>`}
+function missBind(R){const L=topMissed(R);const b=$('#mWk');if(!b)return;const sel=()=>[...document.querySelectorAll('.mSel:checked')].map(x=>L[+x.dataset.i]).filter(o=>o&&o.card);
+  b.onclick=()=>{const ids=sel().map(o=>o.card.id);if(!ids.length){toast('Coche au moins une carte.');return}const w=[...new Set([...ids,...((S.opt&&S.opt.semaine)||[])])].slice(0,20);wkSave(w);toast(`⭐ ${ids.length} carte${ids.length>1?'s':''} en « cartes de la semaine »`)};
+  $('#mPr').onclick=()=>{const L2=sel();printDoc('Remédiation',`<div class="sheet"><h1>Remédiation – cartes à retravailler</h1><p class="sub">${new Date().toLocaleDateString('fr-BE')}</p><table class="rtab"><tr><th>Question</th><th>Réponse</th><th>Chapitre</th><th>Élèves</th></tr>${L2.map(o=>`<tr><td style="text-align:left">${esc(o.card.q)}</td><td style="text-align:left">${esc(o.card.a).replace(/\n/g,'<br>')}</td><td>${esc(o.ch)}</td><td style="text-align:left">${[...o.kids].map(esc).join(', ')}</td></tr>`).join('')}</table></div>`)}}
 async function tRes(){if(!T.res){try{T.res=JSON.parse(localStorage.getItem(RK)||'null')}catch(e){}}
   if(T.res)tResDraw();else $('#tBody').innerHTML='<p class="muted">Chargement des résultats… (quelques secondes la première fois)</p>';
   const sy=$('#tSync');if(sy)sy.textContent='Mise à jour des résultats…';const myTab=T.tab;
@@ -1075,7 +1214,7 @@ function tResDraw(){const R=T.res;if(!R)return;const test=n=>/^\s*t\s*e\s*s\s*t/
   const glob=n=>{const L=J.filter(y=>y.nom===n);const ok=L.reduce((s,y)=>s+y.ok,0),t=L.reduce((s,y)=>s+y.n,0);return t?`<td class="p" style="background:${pctCol(ok/t)}">${Math.round(ok/t*100)}%</td>`:'<td class="p">–</td>'};
   const E=R.evals.filter(x=>!test(x.nom));const evs=[...new Set(E.map(x=>x.ev))].reverse();if(!evs.includes(T.resEv))T.resEv=evs[0]||'';
   const EL=E.filter(x=>x.ev===T.resEv);const en=[...new Set(EL.map(x=>x.nom))].sort((a,b)=>a.localeCompare(b,'fr'));
-  $('#tBody').innerHTML=`<p style="margin:0 0 10px"><button type="button" id="tPod">🏆 Podium du mois</button></p><p class="small muted">Clique sur le prénom d'un élève pour voir le détail de ses réussites et de ses erreurs.</p><h3>Entraînement (jeux)</h3>${noms.length?`<div class="rwrap" id="rwJ"><table class="rtab"><tr><th>Élève</th><th>Global</th>${chs.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${noms.map(n=>`<tr><td><button class="lnk" data-pupil="${esc(n)}">${esc(n)}</button></td>${glob(n)}${chs.map(c=>cell(n,c)).join('')}</tr>`).join('')}</table></div>`:'<p class="muted">Pas encore de résultats.</p>'}
+  $('#tBody').innerHTML=`<p style="margin:0 0 10px"><button type="button" id="tPod">🏆 Podium du mois</button></p>${missHtml(R)}<p class="small muted">Clique sur le prénom d'un élève pour voir le détail de ses réussites et de ses erreurs.</p><h3>Entraînement (jeux)</h3>${noms.length?`<div class="rwrap" id="rwJ"><table class="rtab"><tr><th>Élève</th><th>Global</th>${chs.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${noms.map(n=>`<tr><td><button class="lnk" data-pupil="${esc(n)}">${esc(n)}</button></td>${glob(n)}${chs.map(c=>cell(n,c)).join('')}</tr>`).join('')}</table></div>`:'<p class="muted">Pas encore de résultats.</p>'}
   <h3 style="margin-top:24px">Évaluations</h3>${evs.length?`<div class="bar"><select id="tRe">${evs.map(v=>`<option ${v===T.resEv?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
   <div class="rwrap" id="rwE"><table class="rtab"><tr><th>Élève</th><th>Réussite</th><th>Par chapitre</th><th>Erreurs (question → réponse donnée)</th></tr>${en.map(n=>{const L=EL.filter(x=>x.nom===n);const ok=L.reduce((s,x)=>s+x.ok,0),t=L.reduce((s,x)=>s+x.n,0);
     return`<tr><td><button class="lnk" data-pupil="${esc(n)}">${esc(n)}</button><br><small class="muted">${esc(L[L.length-1].date)}</small></td><td class="p" style="background:${pctCol(t?ok/t:null)}">${ok}/${t}</td><td>${L.map(x=>`${esc(x.ch)} : ${x.ok}/${x.n}`).join('<br>')}</td><td>${L.flatMap(x=>revParse(x.err).miss).map(esc).join('<br>')||'<span class="muted">aucune</span>'}</td></tr>`}).join('')}</table></div>`:'<p class="muted">Aucune évaluation passée pour l\'instant.</p>'}
@@ -1083,7 +1222,7 @@ function tResDraw(){const R=T.res;if(!R)return;const test=n=>/^\s*t\s*e\s*s\s*t/
   <div class="tnote" style="margin-top:20px"><b>Imprimer</b><p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="soft" id="tPrC" type="button">🖨 Tableau de la classe</button><button class="soft" id="tPrE" type="button" ${evs.length?'':'disabled'}>🖨 Résultats de l'évaluation « ${esc(T.resEv||'')} »</button><button class="soft" id="tPrA" type="button" ${noms.length||en.length?'':'disabled'}>🖨 Une fiche par élève</button></p></div>
   <div class="tnote" style="margin-top:20px"><b>Fin d'année</b><p class="small muted" style="margin:4px 0 8px">Efface tous les résultats pour repartir à zéro avec une nouvelle classe.</p><button class="bad" id="tWipe" type="button">Tout effacer…</button></div>`;
   const s=$('#tRe');if(s)s.onchange=e=>{T.resEv=e.target.value;tResDraw()};$('#tRr').onclick=tRes;
-  document.querySelectorAll('[data-pupil]').forEach(b=>b.onclick=()=>tPupil(b.dataset.pupil));$('#tWipe').onclick=tWipe;$('#tPod').onclick=()=>tPodium();
+  document.querySelectorAll('[data-pupil]').forEach(b=>b.onclick=()=>tPupil(b.dataset.pupil));$('#tWipe').onclick=tWipe;$('#tPod').onclick=()=>tPodium();missBind(R);
   const tab=id=>{const x=document.getElementById(id);return x?x.innerHTML.replace(/<button class="lnk"[^>]*>([^<]*)<\/button>/g,'<b>$1</b>'):''};const tabs=[tab('rwJ'),tab('rwE')];
   $('#tPrC').onclick=()=>printDoc('Résultats de la classe',`<div class="sheet"><h1>Résultats de la classe – entraînement</h1><p class="sub">${new Date().toLocaleDateString('fr-BE')}</p>${tabs[0]||'<p>Pas encore de résultats.</p>'}</div>`,1);
   $('#tPrE').onclick=()=>printDoc('Évaluation '+T.resEv,`<div class="sheet"><h1>Évaluation : ${esc(T.resEv)}</h1><p class="sub">${new Date().toLocaleDateString('fr-BE')}</p>${tabs[1]||''}</div>`);
