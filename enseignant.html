@@ -1249,7 +1249,17 @@ function tPupil(nom){modal(pupilBody(nom)+`
    <div class="acts" style="flex-wrap:wrap"><button class="soft" id="pPr">🖨 Imprimer</button><button class="soft" id="pRen">Renommer / fusionner</button><button class="bad" id="pDel">Supprimer cet élève</button><button id="pClose">Fermer</button></div>`);$('#pClose').onclick=close;
   $('#pDel').onclick=()=>ask(`Supprimer ${nom} et tous ses résultats ? Il disparaîtra de la page Résultats. (Ses lignes sont mises de côté dans l'onglet « Élèves supprimés » de ton tableau.)`,()=>tEleveAct({a:'eleveSupprimer',nom},`${nom} a été supprimé.`),'Supprimer');
   $('#pRen').onclick=()=>tRename(nom);$('#pPr').onclick=()=>printDoc('Résultats – '+nom,`<div class="sheet">${pupilBody(nom,1)}</div>`);const m=$('#mBox');if(m)m.classList.add('wide')}
-async function tEleveAct(body,msg){const j=await api(body,'Un instant…');if(!j)return;close();T.res=j.data;try{localStorage.setItem(RK,JSON.stringify(j.data))}catch(e){}tResDraw();toast(msg)}
+function tResLocal(R,body){const c=JSON.parse(JSON.stringify(R||{jeux:[],evals:[],lignes:[]}));const L=['jeux','evals','lignes'];
+  if(body.a==='eleveSupprimer'){L.forEach(k=>{c[k]=(c[k]||[]).filter(x=>x.nom!==body.nom)})}
+  else{L.forEach(k=>(c[k]||[]).forEach(x=>{if(x.nom===body.nom)x.nom=body.vers}));const m=new Map();(c.jeux||[]).forEach(x=>{const k=x.nom+'\u0001'+x.ch;const y=m.get(k);if(y){y.ok+=x.ok;y.n+=x.n}else m.set(k,x)});c.jeux=[...m.values()]}
+  return c}
+async function tEleveAct(body,msg){
+  if(body.a==='eleveSupprimer'||body.a==='eleveRenommer'){const avant=T.res;close();T.res=tResLocal(avant,body);tResDraw();toast(msg);
+    try{const r=await fetch(SVC_URL,{method:'POST',body:JSON.stringify({...body,code:T.code})});const j=await r.json();
+      if(!j.ok)throw j.err;T.res=j.data;try{localStorage.setItem(RK,JSON.stringify(j.data))}catch(e){}if(T.tab==='res'&&!document.querySelector('#modal:not(.hide)')){const y=scrollY;tResDraw();scrollTo(0,y)}}
+    catch(e){T.res=avant;tResDraw();if(e==='code'){T.code='';try{sessionStorage.removeItem(TK)}catch(x){}toast('Code refusé. Reconnecte-toi.');tLogin()}else toast("Ça n'a pas marché : rien n'a été changé. Réessaie.")}
+    return}
+  const j=await api(body,'Un instant…');if(!j)return;close();T.res=j.data;try{localStorage.setItem(RK,JSON.stringify(j.data))}catch(e){}tResDraw();toast(msg)}
 function tRename(nom){const R=T.res;const autres=[...new Set([...(R.jeux||[]),...(R.evals||[])].map(x=>x.nom))].filter(n=>n!==nom).sort((a,b)=>a.localeCompare(b,'fr'));
   modal(`<h3>Renommer ${esc(nom)}</h3><p class="small muted">Écris le bon prénom. Si ce prénom existe déjà, les résultats des deux sont réunis (pratique pour « lina » et « Lina »).</p><form id="rnf" class="tform"><input id="rnv" list="rnl" value="${esc(nom)}" autocomplete="off" aria-label="Nouveau prénom"><datalist id="rnl">${autres.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${autres.length?`<p class="small">Fusionner avec : ${autres.map(n=>`<button type="button" class="soft" data-to="${esc(n)}" style="min-height:34px;padding:4px 10px;margin:2px">${esc(n)}</button>`).join('')}</p>`:''}<div class="acts"><button type="button" class="soft" id="rnx">Annuler</button><button>Enregistrer</button></div></form>`);
   $('#rnx').onclick=()=>tPupil(nom);document.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{$('#rnv').value=b.dataset.to});
