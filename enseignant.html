@@ -1081,9 +1081,12 @@ function tEdit(c){if(pendingCard(c))return;const s=c?c.src:{d:T.fd||'Nombres et 
     const carte={t:c?s.t:'',r:c?s.r:0,d:g('teD'),c:g('teC'),q:g('teQ'),a:g('teA').split(/\n+/).map(x=>x.trim()).filter(Boolean).join(' / '),sh:g('teS'),qi:g('teQi'),ai:g('teAi'),ev:$('#teE').checked,nv:[...document.querySelectorAll('.teN:checked')].map(x=>x.value).join(', ')};
     if(!carte.c||!carte.q||!carte.a){toast('Il faut un chapitre, une question et une réponse.');return}
     close();T.fd=carte.d;T.fc=carte.c;if(cardLocal(carte)){apiBg({a:'carte',carte,sync:1});return}const j=await api({a:'carte',carte});if(!j)tEdit(c)}}
-function tChapitres(){const ch=(S.svc&&S.svc.chapitres)||[];const cnt={};tCards().forEach(c=>cnt[c.c]=(cnt[c.c]||0)+1);
+function tChapitres(){const ch=(S.svc&&S.svc.chapitres)||[];const NV=S.niveaux||[];const classOk=c=>!NV.length||NV.some(l=>lvlOk(c,l));const cnt={};tCards().forEach(c=>{if(T.chAll||classOk(c))cnt[c.c]=(cnt[c.c]||0)+1});
+  const show=x=>T.chAll||!NV.length||cnt[x[2]]>0;const nHid=NV.length?ch.filter(x=>!show(x)).length:0;
   $('#tBody').innerHTML=`<p class="muted">Coche les chapitres que les enfants peuvent réviser. Un chapitre décoché disparaît des jeux et du tirage au hasard des évaluations.</p>`+
-  MAT_DOM.map(([m,ds])=>{const rows=ch.filter(x=>x[0]===m||ds.includes(x[1]));if(!rows.length)return'';return`<div class="tgroup"><h3>${esc(m)}</h3>${rows.map(x=>`<label class="tch"><input type="checkbox" data-chv="${esc(x[2])}" ${x[3]?'checked':''}><span>${esc(x[2])}</span><small>${esc(x[1])} · ${cnt[x[2]]||0} carte${(cnt[x[2]]||0)>1?'s':''}</small></label>`).join('')}</div>`}).join('');
+  (NV.length?`<p class="muted">${T.chAll?`Tu vois les chapitres de <b>toutes les classes</b>. Le nombre de cartes compte tous les niveaux.`:`Tu vois les chapitres qui ont des cartes pour <b>ta classe (${esc(NV.join(', '))})</b>${nHid?` : ${nHid>1?nHid+' chapitres des autres classes ne sont pas affichés ici, ils n\'apparaissent pas':'1 chapitre d\'une autre classe n\'est pas affiché ici, il n\'apparaît pas'} chez tes élèves`:''}.`} <button type="button" class="soft" id="tChAll">${T.chAll?'Seulement ma classe':'Voir toutes les classes'}</button></p>`:'')+
+  MAT_DOM.map(([m,ds])=>{const rows=ch.filter(x=>(x[0]===m||ds.includes(x[1]))&&show(x));if(!rows.length)return'';return`<div class="tgroup"><h3>${esc(m)}</h3>${rows.map(x=>`<label class="tch"><input type="checkbox" data-chv="${esc(x[2])}" ${x[3]?'checked':''}><span>${esc(x[2])}</span><small>${esc(x[1])} · ${cnt[x[2]]||0} carte${(cnt[x[2]]||0)>1?'s':''}</small></label>`).join('')}</div>`}).join('');
+  {const b=$('#tChAll');if(b)b.onclick=()=>{T.chAll=!T.chAll;tChapitres()}}
   document.querySelectorAll('[data-chv]').forEach(b=>b.onchange=()=>{const ch=b.dataset.chv,v=b.checked;
     (S.svc.chapitres||[]).forEach(x=>{if(x[2]===ch)x[3]=v});if(v)S.hidden.delete(norm(ch));else S.hidden.add(norm(ch));applyVis();saveSvcCache();
     apiBg({a:'chapitre',c:ch,v})})}
